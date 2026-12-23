@@ -1,0 +1,28 @@
+{
+  "enabled": false,
+  "hostExecution": false,
+  "oneJobPerVM": true,
+  "immutableImage": true,
+  "network": false,
+  "sharedFolders": false,
+  "clipboard": false,
+  "managementSockets": false,
+  "secrets": false,
+  "guest": {
+    "user": "unprivileged",
+    "rootReadOnly": true,
+    "workspace": "tmpfs",
+    "capabilities": [],
+    "noNewPrivileges": true,
+    "seccomp": "allowlist"
+  },
+  "limits": {
+    "vCPU": 1,
+    "memoryMiB": 1024,
+    "pids": 128,
+    "timeoutSec": 60,
+    "outputBytes": 1048576
+  },
+  "destroyOnExit": true,
+  "externalWatchdog": true
+}
