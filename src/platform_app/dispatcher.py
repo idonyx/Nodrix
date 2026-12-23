@@ -24,6 +24,8 @@ def terminate(sql, run, status):
             node.update(status="cancelled", retryAt=None, finishedAt=now().isoformat())
     sql("DELETE FROM outbox WHERE execution IN (SELECT id FROM attempts WHERE run=?)",
         (run["id"],))
+    sql("DELETE FROM queue_deliveries WHERE execution IN (SELECT id FROM attempts WHERE run=?)",
+        (run["id"],))
     sql("""UPDATE attempts SET state='cancelled',token=NULL,finished=?
            WHERE run=? AND state IN ('queued','running')""", (now().isoformat(), run["id"]))
     persist(sql, run)
@@ -88,7 +90,7 @@ def schedule(sql, key, planner, restart=False):
         node.pop("error", None)
         sql("INSERT INTO attempts(id,run,node,number,state) VALUES (?,?,?,?,'queued')",
             (execution, key, name, node["attempt"]))
-        sql("INSERT INTO outbox VALUES (?,?)", (execution, clock.isoformat()))
+        sql("INSERT INTO outbox(execution,created) VALUES (?,?)", (execution, clock.isoformat()))
         changed = True
     if changed:
         persist(sql, run)
@@ -105,6 +107,7 @@ def claim(sql, execution, token):
     clock = now()
     deadline = (clock + timedelta(seconds=spec.get("timeoutSec", 60))).isoformat()
     sql("DELETE FROM outbox WHERE execution=?", (execution,))
+    sql("DELETE FROM queue_deliveries WHERE execution=?", (execution,))
     sql("UPDATE attempts SET state='running',token=?,started=?,deadline=? WHERE id=?",
         (token, clock.isoformat(), deadline, execution))
     node.update(status="running", startedAt=clock.isoformat())
@@ -161,6 +164,16 @@ def work(engine, execution, executor, ports):
         request = claim(sql, execution, token)
     if not request:
         return
+    # A worker may process attempts of any workspace. Resolve the tenant from the
+    # claimed attempt row, never from request data.
+    if hasattr(ports, "for_workspace"):
+        with engine.connect() as db:
+            workspace = db.exec_driver_sql(
+                "SELECT r.workspace FROM attempts a JOIN runs r ON r.id=a.run WHERE a.id=?",
+                (execution,)).scalar()
+        if not workspace:
+            return
+        ports = ports.for_workspace(workspace)
     try:
         response = executor(request, ports)
         json.dumps(response, allow_nan=False)
@@ -170,17 +183,50 @@ def work(engine, execution, executor, ports):
         finish(sql, execution, token, response)
 
 
-def tick(engine, planner, restart=False):
+def tick(engine, planner, restart=False, quotas=None, skip_published=False):
     with engine.connect() as db:
         keys = db.exec_driver_sql("SELECT id FROM runs WHERE status IN ('queued','running')").scalars().all()
     for key in keys:
         with write(engine) as sql:
             schedule(sql, key, planner, restart)
+    from .operations import get_quota
+
+    selected = []
     with engine.connect() as db:
-        return db.exec_driver_sql("SELECT execution FROM outbox ORDER BY created LIMIT 8").scalars().all()
+        published_filter = (
+            " AND NOT EXISTS (SELECT 1 FROM queue_deliveries d WHERE d.execution=o.execution)"
+            if skip_published else "")
+        rows = db.exec_driver_sql(f"""
+            SELECT o.execution, r.workspace FROM outbox o
+            JOIN attempts a ON a.id=o.execution JOIN runs r ON r.id=a.run
+            WHERE 1=1 {published_filter}
+            ORDER BY (SELECT count(*) FROM attempts a2 JOIN runs r2 ON r2.id=a2.run
+                      WHERE r2.workspace=r.workspace AND a2.state='running'),
+                     o.created, o.execution
+            LIMIT 64""").all()
+        running = dict(db.exec_driver_sql("""
+            SELECT r.workspace, count(*) FROM attempts a JOIN runs r ON r.id=a.run
+            WHERE a.state='running' GROUP BY r.workspace""").all())
+        delivered = dict(db.exec_driver_sql("""
+            SELECT r.workspace, count(*) FROM queue_deliveries d
+            JOIN attempts a ON a.id=d.execution JOIN runs r ON r.id=a.run
+            WHERE a.state='queued' GROUP BY r.workspace""").all())
+    limits = {}
+    chosen = {}
+    for execution, workspace in rows:
+        if workspace not in limits:
+            limits[workspace] = get_quota(engine, workspace, quotas)["concurrentRuns"]
+        used = running.get(workspace, 0) + delivered.get(workspace, 0) + chosen.get(workspace, 0)
+        if used >= limits[workspace]:
+            continue
+        selected.append(execution)
+        chosen[workspace] = chosen.get(workspace, 0) + 1
+        if len(selected) == 8:
+            break
+    return selected
 
 
-def loop(stop, engine, planner, executor, ports):
+def loop(stop, engine, planner, executor, ports, quotas=None):
     pending = {}
     restart = True
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -189,10 +235,42 @@ def loop(stop, engine, planner, executor, ports):
                 for key in list(pending):
                     if pending[key].done():
                         pending.pop(key).result()
-                for key in tick(engine, planner, restart):
+                for key in tick(engine, planner, restart, quotas):
                     if len(pending) < 4 and key not in pending:
                         pending[key] = pool.submit(work, engine, key, executor, ports)
                 restart = False
             except Exception:
                 logging.exception("Dispatcher failure")
             stop.wait(0.1)
+
+
+def mark_published(engine, execution):
+    with write(engine) as sql:
+        sql("""INSERT INTO queue_deliveries(execution)
+               SELECT id FROM attempts WHERE id=?
+               ON CONFLICT(execution) DO NOTHING""", (execution,))
+
+
+def publish_loop(stop, engine, planner, ports, quotas, publish):
+    """Scheduler/publisher for an external broker.
+
+    The outbox remains the source of truth.  A broker acknowledgement inserts a
+    delivery marker; if the process dies between publish and mark the same
+    execution can be delivered again, but worker claim is idempotent.  Worker
+    claims delete the delivery marker.
+    """
+    restart = True
+    while not stop.is_set():
+        try:
+            candidates = tick(engine, planner, restart, quotas, skip_published=True)
+            restart = False
+            for execution in candidates:
+                try:
+                    publish(execution)
+                except Exception:
+                    logging.exception("Queue publish failed for %s", execution)
+                    break
+                mark_published(engine, execution)
+        except Exception:
+            logging.exception("Scheduler/publisher failure")
+        stop.wait(0.2)

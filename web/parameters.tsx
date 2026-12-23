@@ -88,22 +88,46 @@ export function Parameters({
         </label>
       )}
       {node.type === "llm" && (
-        <label>
-          Инструменты
-          <select
-            value={c.tools?.join(",") ?? ""}
-            onChange={(e) =>
-              patch({
-                tools: e.target.value ? e.target.value.split(",") : undefined,
-              })
-            }
-          >
-            <option value="">Без инструментов</option>
-            <option value="search_knowledge">Поиск знаний</option>
-            <option value="read_diff">Чтение diff</option>
-            <option value="search_knowledge,read_diff">Оба</option>
-          </select>
-        </label>
+        <>
+          <label>
+            Инструменты
+            <select
+              value={c.tools?.join(",") ?? ""}
+              onChange={(e) =>
+                patch({
+                  tools: e.target.value ? e.target.value.split(",") : undefined,
+                })
+              }
+            >
+              <option value="">Без инструментов</option>
+              <option value="search_knowledge">Поиск знаний</option>
+              <option value="read_diff">Чтение diff</option>
+              <option value="search_knowledge,read_diff">Оба</option>
+            </select>
+          </label>
+          <label>
+            Инструкция шага · необязательно
+            <textarea
+              maxLength={4000}
+              value={c.instruction ?? ""}
+              placeholder="Например: отвечай кратко и укажи риски"
+              onChange={(e) =>
+                patch({ instruction: e.target.value || undefined })
+              }
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={c.handoff === true}
+              style={{ width: "auto", display: "inline-block", marginRight: 8 }}
+              onChange={(e) =>
+                patch({ handoff: e.target.checked ? true : undefined })
+              }
+            />
+            Передать результат предыдущих шагов следующему агенту
+          </label>
+        </>
       )}
       {node.type === "propose_patch" && (
         <>

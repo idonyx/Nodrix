@@ -1,0 +1,57 @@
+{
+  "profile": "public",
+  "database": {
+    "path": "../data/nodrix-public.sqlite3"
+  },
+  "webDist": "../web/dist",
+  "worker": true,
+  "metricsTokenEnv": "NODRIX_METRICS_TOKEN",
+  "models": {
+    "local": {
+      "endpoint": "http://127.0.0.1:11434/v1/chat/completions",
+      "model": "qwen2.5:7b-instruct",
+      "maxTokens": 512,
+      "inputBound": 4096,
+      "toolsBound": 6144,
+      "allowExternal": false,
+      "apiKeyEnv": "NODRIX_LOCAL_MODEL_KEY"
+    },
+    "openai": {
+      "endpoint": "https://api.openai.com/v1/chat/completions",
+      "model": "gpt-4.1-mini",
+      "maxTokens": 512,
+      "inputBound": 4096,
+      "toolsBound": 6144,
+      "allowExternal": true,
+      "apiKeyEnv": "OPENAI_API_KEY"
+    }
+  },
+  "auth": {
+    "publicBaseUrl": "https://nodrix.example",
+    "trustedHosts": ["nodrix.example"],
+    "allowedOrigins": ["https://nodrix.example"],
+    "sessionDays": 30,
+    "resetMinutes": 60,
+    "allowRegistration": true,
+    "devResetTokens": false,
+    "cookieSecure": true,
+    "maxLoginFailures": 5,
+    "loginWindowMinutes": 15,
+    "smtp": {
+      "host": "smtp.example",
+      "port": 587,
+      "starttls": true,
+      "from": "Nodrix <no-reply@nodrix.example>",
+      "usernameEnv": "NODRIX_SMTP_USER",
+      "passwordEnv": "NODRIX_SMTP_PASSWORD",
+      "timeoutSec": 15
+    }
+  },
+  "quotas": {
+    "runsPerDay": 200,
+    "concurrentRuns": 4,
+    "maxTokenBudget": 8000,
+    "documentsBytes": 20971520,
+    "retentionDays": 30
+  }
+}

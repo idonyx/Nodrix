@@ -1,11 +1,21 @@
+export type SessionWorkspace = { id: string; name: string; role: string };
+export type SessionUser = { id: string; email: string; name: string };
 export type Session = {
   workspaceId: string;
-  workspaces?: { id: string; name: string; role: string }[];
+  role?: string;
+  profile?: "local" | "public" | "tokens" | string;
+  workspaceName?: string;
+  user?: SessionUser;
+  workspaces?: SessionWorkspace[];
+  csrfToken?: string | null;
 };
 export function session(): Promise<Session> {
-  return request("/session");
+  return send("/api/v1/session");
 }
 let workspace: Promise<string> | undefined;
+export function resetWorkspace() {
+  workspace = undefined;
+}
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -15,30 +25,69 @@ export class HttpError extends Error {
   }
 }
 
-async function request(
-  path: string,
+function event(status: number) {
+  if (status === 401 && typeof window !== "undefined")
+    window.dispatchEvent(new Event("nodrix-auth-expired"));
+}
+
+function cookie(name: string) {
+  if (typeof document === "undefined") return "";
+  const prefix = name + "=";
+  const item = document.cookie
+    .split("; ")
+    .find((part) => part.startsWith(prefix));
+  if (!item) return "";
+  try {
+    return decodeURIComponent(item.slice(prefix.length));
+  } catch {
+    return item.slice(prefix.length);
+  }
+}
+
+async function send<T>(
+  url: string,
   body?: unknown,
   key?: string,
-  method = body ? "POST" : "GET",
-) {
-  const response = await fetch("/api/v1" + path, {
-    method,
-    headers: {
-      ...(body ? { "Content-Type": "application/json" } : {}),
-      ...(key ? { "Idempotency-Key": key } : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (response.status === 204) return null;
-  if (response.ok && path.includes("/artifacts/")) return response.blob();
+  method = body !== undefined ? "POST" : "GET",
+): Promise<T> {
+  const mutation = !["GET", "HEAD", "OPTIONS"].includes(method);
+  const csrf = mutation ? cookie("nodrix_csrf") : "";
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(key ? { "Idempotency-Key": key } : {}),
+        ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    throw new HttpError(0, "Нет связи с платформой");
+  }
+  if (response.status === 204) return null as T;
+  if (response.ok && url.includes("/artifacts/")) return response.blob() as Promise<T>;
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data)
+  if (!response.ok || !data) {
+    event(response.status);
     throw new HttpError(
       response.status,
       data?.issues?.[0]?.message || data?.message || "Нет связи с платформой",
     );
+  }
   return data;
+}
+
+export async function publicRequest<T>(
+  path: string,
+  body?: unknown,
+  method?: string,
+): Promise<T> {
+  return send<T>("/api/v1" + path, body, undefined, method);
 }
 
 export async function api<T>(
@@ -58,7 +107,7 @@ export async function api<T>(
         throw e;
       });
     try {
-      return await request((await workspace) + path, body, key, method);
+      return await send<T>("/api/v1" + (await workspace) + path, body, key, method);
     } catch (e) {
       if (!(e instanceof HttpError) || e.status !== 401 || attempt) throw e;
       workspace = undefined;

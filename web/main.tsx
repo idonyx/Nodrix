@@ -18,7 +18,9 @@ import {
   type Kind,
   type Step,
 } from "./demo";
-import { api, HttpError, message } from "./api";
+import { api, HttpError, message, session, type Session } from "./api";
+import { AuthScreen } from "./auth";
+import { Landing } from "./landing";
 import { Launch, Runs, Workflows } from "./runs";
 import { Shell, Navigation, routePath, link } from "./navigation";
 type RecordDraft = Draft & {
@@ -907,8 +909,8 @@ window.addEventListener("hashchange", () => location.reload());
 const route = routePath
   .split("?")[0]
   .match(/^\/app\/runs(?:\/([\da-f-]{36}))?$/);
-createRoot(document.getElementById("root")!).render(
-  route ? (
+function AppRoutes() {
+  return route ? (
     <Runs id={route[1]} />
   ) : routePath === "/app/workflows" ? (
     <Shell>
@@ -923,5 +925,82 @@ createRoot(document.getElementById("root")!).render(
     <Section />
   ) : (
     <Editor />
-  ),
-);
+  );
+}
+
+type Boot =
+  | { kind: "loading" }
+  | { kind: "anon" }
+  | { kind: "error"; text: string }
+  | { kind: "ready"; data: Session };
+
+function RedirectHome() {
+  useEffect(() => {
+    location.replace("/");
+  }, []);
+  return (
+    <section className="boot" role="status">
+      Открываем редактор…
+    </section>
+  );
+}
+
+function BootApp() {
+  const [boot, setBoot] = useState<Boot>({ kind: "loading" });
+  useEffect(() => {
+    let active = true;
+    function loadSession() {
+      session()
+        .then((data) => {
+          if (active) setBoot({ kind: "ready", data });
+        })
+        .catch((e) => {
+          if (!active) return;
+          if (e instanceof HttpError && e.status === 401)
+            setBoot({ kind: "anon" });
+          else setBoot({ kind: "error", text: message(e) });
+        });
+    }
+    function expired() {
+      if (active) setBoot({ kind: "anon" });
+    }
+    loadSession();
+    window.addEventListener("nodrix-auth-expired", expired);
+    return () => {
+      active = false;
+      window.removeEventListener("nodrix-auth-expired", expired);
+    };
+  }, []);
+  if (boot.kind === "loading")
+    return (
+      <section className="boot" role="status">
+        Загрузка Nodrix…
+      </section>
+    );
+  if (boot.kind === "error")
+    return (
+      <section className="boot" role="alert">
+        <h1>Платформа недоступна</h1>
+        <p>{boot.text}</p>
+        <button onClick={() => location.reload()}>Повторить</button>
+      </section>
+    );
+  const path = routePath.split("?")[0];
+  if (boot.kind === "anon") {
+    if (path === "/welcome" || path === "/welcome/") return <Landing />;
+    if (path === "/app/register") return <AuthScreen mode="register" />;
+    if (path === "/app/forgot-password") return <AuthScreen mode="forgot" />;
+    if (path === "/app/reset-password") return <AuthScreen mode="reset" />;
+    return <AuthScreen mode="login" />;
+  }
+  if (
+    ["/app/login", "/app/register"].includes(path)
+  )
+    return <RedirectHome />;
+  if (path === "/welcome" || path === "/welcome/") return <Landing authenticated />;
+  if (path === "/app/forgot-password") return <AuthScreen mode="forgot" />;
+  if (path === "/app/reset-password") return <AuthScreen mode="reset" />;
+  return <AppRoutes />;
+}
+
+createRoot(document.getElementById("root")!).render(<BootApp />);

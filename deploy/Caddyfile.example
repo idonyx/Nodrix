@@ -1,0 +1,19 @@
+# Example only: replace nodrix.example and certificate configuration.
+# Caddy terminates TLS and forwards to the local Nodrix API.
+nodrix.example {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8000 {
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {host}
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+    log {
+        output file C:/nodrix/logs/caddy-access.log
+        format json
+    }
+}

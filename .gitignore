@@ -26,3 +26,6 @@ logs/
 *.sqlite*
 *.db
 *.db-*
+config/nodrix.local.json
+config/nodrix.public.json
+config/nodrix.production.json

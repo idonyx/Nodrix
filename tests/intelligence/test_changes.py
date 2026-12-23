@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -60,6 +61,15 @@ class Changes(unittest.TestCase):
         self.assertEqual(answer["artifacts"][0]["id"], answer["output"]["patchId"])
         self.assertEqual(answer["output"]["diff"], raw.decode())
         self.assertEqual(self.original["file.py"], "return 1\n")
+        if shutil.which("git") is None:
+            # The renderer is still checked; only the optional git-apply
+            # round-trip needs the git executable.
+            diff, changed = render({"file.py": "return 1\n"},
+                                   json.dumps({"files": {"file.py": "return 2\n"}}))
+            self.assertEqual(changed, ["file.py"])
+            self.assertIn(b"-return 1", diff)
+            self.assertIn(b"+return 2", diff)
+            return
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
             subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
             for before, after in [("return 1\n", "return 2\n"), ("old", "new"), ("a\r\n", "b\r\n")]:

@@ -1,0 +1,19 @@
+{
+  "profile": "local",
+  "database": {
+    "urlEnv": "NODRIX_DATABASE_URL"
+  },
+  "webDist": "../web/dist",
+  "worker": true,
+  "queue": {
+    "kind": "celery",
+    "brokerUrlEnv": "NODRIX_BROKER_URL"
+  },
+  "quotas": {
+    "runsPerDay": 200,
+    "concurrentRuns": 4,
+    "maxTokenBudget": 8000,
+    "documentsBytes": 10485760,
+    "retentionDays": 30
+  }
+}

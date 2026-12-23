@@ -1,3 +1,6 @@
+# Возобновление · 2026-12-23 18:33 · main (ZIP без Git) · рабочая копия
+Добавлены опциональные поля `llm` `instruction` (до 4000) и `handoff: true` (выходы родителей в `previousResults`), обновлены схема V1 и UI параметров. Добавлены `test_http_adapter.py` (реальный loopback HTTP OpenAI-совместимый путь, заголовки, usage, overrun, timeout, внешнее согласие) и `tests/e2e/test_real_rag.py` (документ → worker → HTTP-модель → источники → удаление). Проверено: `tests.intelligence` 28/28, новые HTTP/RAG тесты проходят. Живая реальная LLM-модель и платный внешний endpoint не проверялись — ключей/разрешённого endpoint нет; тестовый loopback не выдаётся за LLM. Далее: прогнать полный набор после правок web/platform.
+
 # Возобновление · 2026-12-23 17:08 · feature/ai · код 0b7a8d6
 
 Перед записью STATUS — .

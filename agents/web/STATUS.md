@@ -1,3 +1,6 @@
+# Возобновление · 2026-12-23 18:33 · main (ZIP без Git) · рабочая копия
+Добавлены `web/auth.tsx`, `web/landing.tsx`, `saas.spec.ts`, публичный `public_server.py` и `playwright.public.mjs`; расширены `api.ts` (CSRF, publicRequest), `main.tsx` (BootApp/AuthScreen/Landing), `sections.tsx` (кабинет, участники, квоты, сессии) и `parameters.tsx` (instruction/handoff). Сборка `tsc`+Vite проходит. Local Edge 15/15, public Edge 5/5, проверки 360/1440 без горизонтальной прокрутки. Снимки обновлены в `web/screens/`: `*-login.png`, `*-landing.png`, `1440-settings.png` и прежние local-виды. Внешние реальные LLM/GitHub/VM не включались. Далее: держать регрессию 20/20 при финальном прогоне.
+
 # Возобновление · 2026-12-23 17:15:47
 feature/web · код 10358a6. Рабочее дерево кода чистое.
 Код готов к интеграции 01. Сборка и 15/15 Edge на b660cd0, сверка eb2bf95. Нет SaaS API, реальных подключений и VM. Незакоммиченного кода нет.

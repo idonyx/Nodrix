@@ -83,3 +83,24 @@ class KnowledgeTests(unittest.TestCase):
         req["config"]["provider"] = "local"
         self.assertEqual(execute(req, self)["error"]["code"], "budget_unavailable")
         self.reserve.assert_not_called()
+
+    @patch("src.intelligence.post")
+    def test_step_instruction_and_handoff(self, post):
+        self.knowledge.index("doc", "guide.md", b"port 8080")
+        post.return_value = 200, {"choices": [{"message": {"content": "8080"}}]}
+        config = {"provider": "local", "query": "port?",
+                  "instruction": "Ответь одним числом.", "handoff": True}
+        answer = self.run_node("llm", config, {"prior": {"summary": "Первый агент"}})
+        self.assertEqual(answer["output"]["summary"], "8080")
+        messages = json.loads(post.call_args.args[2])["messages"]
+        self.assertIn("Ответь одним числом.", messages[0]["content"])
+        user = json.loads(messages[-1]["content"])
+        self.assertEqual(user["previousResults"], {"prior": {"summary": "Первый агент"}})
+        self.assertEqual(user["sources"][0]["documentId"], "doc")
+        # Unknown/extra config fields remain rejected rather than silently ignored.
+        bad = dict(config, command="shell")
+        self.assertEqual(self.run_node("llm", bad)["error"]["code"], "invalid_config")
+        bad = dict(config, handoff="yes")
+        self.assertEqual(self.run_node("llm", bad)["error"]["code"], "invalid_config")
+        bad = dict(config, instruction="x" * 4001)
+        self.assertEqual(self.run_node("llm", bad)["error"]["code"], "invalid_config")

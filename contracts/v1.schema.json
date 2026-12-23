@@ -900,6 +900,13 @@
             ]
           },
           "minItems": 1
+        },
+        "instruction": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "handoff": {
+          "type": "boolean"
         }
       },
       "required": [

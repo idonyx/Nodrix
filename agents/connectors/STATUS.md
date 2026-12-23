@@ -1,3 +1,6 @@
+# Возобновление · 2026-12-23 18:33 · main (ZIP без Git) · рабочая копия
+Добавлен опциональный live-тест `tests/connectors/test_github_live.py` (включается `NODRIX_TEST_LIVE_GITHUB=1`): без токена прочитан публичный PR `octocat/Hello-World` через `GitHub.pull/review/report`, SHA и свежесть сверены; 1/1 OK. В `config.py` добавлена поддержка `github.tokenLimit` (0–8000) для явного бюджета webhook/LLM-анализа; `api.import_pr` использует его, если привязка содержит пятый элемент. Мир/подпись/повторные доставки не менялись. Далее: реальный webhook-стенд с токеном/секретом остаётся внешним блокером.
+
 # Возобновление · 2026-12-23 17:08 · feature/connectors
 Код 0f45f91487129b4a1dbd5153ae78c8a26a084d5e. До записи статуса изменения —  M agents/connectors/STATUS.md.
 M1–M5, доступная часть EXT готова. 6b033fe GitHub, 884ce89 мир, 0f45f91 execute и проверки. В main 4071729 нет подключения узлов в платформе.

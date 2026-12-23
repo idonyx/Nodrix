@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install Python (including optional SaaS adapters)
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.saas.lock
+          python -m pip check
+      - name: Build web
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          node node_modules/typescript/bin/tsc
+          node node_modules/vite/bin/vite.js build
+      - name: Python suites (SQLite reference profile)
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "$PWD/src;$PWD"
+          foreach ($suite in 'engine','intelligence','connectors','runner','e2e') {
+            python -m unittest discover -s "tests/$suite"
+            if ($LASTEXITCODE) { throw $suite }
+          }
+      - name: Browser suites (local and public profiles)
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "$PWD/src;$PWD"
+          $env:PATH = "$PWD\web\node_modules\.bin;$env:PATH"
+          node web/node_modules/@playwright/test/cli.js test -c playwright.local.mjs --fully-parallel --timeout=30000
+          if ($LASTEXITCODE) { throw "local browser suite" }
+          node web/node_modules/@playwright/test/cli.js test -c playwright.public.mjs --fully-parallel --timeout=45000
+          if ($LASTEXITCODE) { throw "public browser suite" }

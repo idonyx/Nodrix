@@ -36,6 +36,8 @@ export type Step = {
     arguments?: { query?: string };
     tools?: string[];
     query?: string;
+    instruction?: string;
+    handoff?: boolean;
     baseSha?: string;
     task?: string;
     files?: string[];

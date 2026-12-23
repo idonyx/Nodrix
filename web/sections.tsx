@@ -1,5 +1,13 @@
-import { useEffect, useState } from "react";
-import { api, message, session, type Session } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import {
+  api,
+  HttpError,
+  message,
+  publicRequest,
+  resetWorkspace,
+  session,
+  type Session,
+} from "./api";
 import { page, runQuery, Shell } from "./navigation";
 import { World } from "./world";
 import { Diff, download } from "./results";
@@ -74,6 +82,12 @@ function Knowledge() {
         </button>
       </form>
       <p role="status">{busy ? "Обработка…" : notice}</p>
+      {docs.length === 0 && !busy && (
+        <p className="empty-state">
+          Документов пока нет. Загрузите Markdown или TXT — поиск и ответы модели
+          будут ссылаться на найденные фрагменты.
+        </p>
+      )}
       {docs.map((d) => (
         <div key={d.id} className={runQuery.get("id") === d.id ? "plus" : ""}>
           {d.name} · {d.status === "ready" ? "Готов" : d.status}
@@ -126,44 +140,104 @@ function Knowledge() {
     </>
   );
 }
+
+type ConnectionItem = {
+  provider: string;
+  available: boolean;
+  mode: string;
+  model?: string;
+  endpoint?: string;
+  allowExternal?: boolean;
+  apiKeyConfigured?: boolean;
+  reason?: string;
+};
+type ConnectionInfo = {
+  items: ConnectionItem[];
+  github?: {
+    available: boolean;
+    repository?: string | null;
+    versionId?: string | null;
+    reason?: string;
+  };
+  snapshots?: number;
+  profile?: string;
+};
+
 function Connections() {
   const [sending, busy] = useState(false);
-  const [items, set] = useState<
-      { provider: string; available: boolean; mode: string }[]
-    >([]),
-    [error, warn] = useState("");
+  const [items, set] = useState<ConnectionItem[]>([]);
+  const [state, store] = useState<ConnectionInfo>();
+  const [error, warn] = useState("");
+  const [loaded, done] = useState(false);
   async function check() {
     warn("");
-    set([]);
+    done(false);
     try {
-      set((await api<{ items: typeof items }>("/connections")).items);
+      const data = await api<ConnectionInfo>("/connections");
+      store(data);
+      set(data.items);
     } catch (e) {
       warn(message(e));
+    } finally {
+      done(true);
     }
   }
   useEffect(() => {
-    check();
+    void check();
   }, []);
   return (
     <>
       <h1>Подключения</h1>
-      <button onClick={check}>Проверить доступность</button>
-      <p role="status">{error}</p>
+      <p>
+        Состояние доверенной серверной конфигурации. Ключи и секреты не
+        передаются в браузер и не показываются в интерфейсе.
+      </p>
+      <button onClick={check} disabled={!loaded && !error}>
+        Проверить доступность
+      </button>
+      <p role="status">
+        {!loaded && !error ? "Проверяем конфигурацию…" : error}
+      </p>
       {items.map((i) => (
-        <div key={i.provider}>
-          {i.provider} ·{" "}
-          {i.mode === "demo"
-            ? "Демо"
-            : i.mode === "local"
-              ? "Локальный"
-              : "Внешний"}{" "}
-          · {i.available ? "Доступно" : "Недоступно"}
-        </div>
+        <section className="connection-card" key={i.provider}>
+          <div>
+            <strong>
+              {i.provider} ·{" "}
+              {i.mode === "demo"
+                ? "Демо"
+                : i.mode === "local"
+                  ? "Локальный"
+                  : "Внешний"}{" "}
+              · {i.available ? "Доступно" : "Недоступно"}
+            </strong>
+            {i.model && <small>Модель: {i.model}</small>}
+            {i.endpoint && <small>Endpoint: {i.endpoint}</small>}
+            {i.provider !== "demo" && (
+              <small>
+                {i.allowExternal ? "Внешняя отправка разрешена" : "Только локально"}
+                {i.apiKeyConfigured ? " · ключ настроен на сервере" : " · без ключа"}
+              </small>
+            )}
+            {i.reason && <small>{i.reason}</small>}
+          </div>
+        </section>
       ))}
       <p>
-        Проверяется конфигурация сервера. Запросы к моделям не отправляются.
+        Запросы к моделям этим экраном не отправляются. Локальный сценарий
+        работает без настроенных моделей.
       </p>
-      <h2>GitHub</h2>
+      <h2>GitHub · только чтение</h2>
+      {state?.github ? (
+        <p>
+          {state.github.available
+            ? `Подключён репозиторий ${state.github.repository ?? ""} · версия ${state.github.versionId ?? ""}`
+            : state.github.reason ?? "Привязка PR-версии не готова"}
+        </p>
+      ) : loaded && !error ? (
+        <p>GitHub не настроен. Импорт PR недоступен, запись в репозиторий не выполняется.</p>
+      ) : (
+        <p>Проверяем привязку GitHub…</p>
+      )}
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -197,11 +271,19 @@ function Connections() {
         </p>
         <button disabled={sending}>Импортировать PR</button>
       </form>
-      <h2>Среда выполнения</h2>Нет подтверждения доступности VM. Проверка кода
-      недоступна.
+      <h2>Среда выполнения</h2>
+      <p>
+        {state?.snapshots
+          ? `Доверенных снимков для исправлений: ${state.snapshots}. `
+          : ""}
+        Проверка кода исполняется только в подтверждённой одноразовой VM. На
+        текущем сервере среда может быть недоступна — тогда запуск вернёт явный
+        отказ, а исходники не изменятся.
+      </p>
     </>
   );
 }
+
 function Patches() {
   const [patch, set] = useState("");
   return (
@@ -235,35 +317,524 @@ function Patches() {
     </>
   );
 }
+
+type Overview = {
+  workspaceId: string;
+  name: string;
+  role: string;
+  profile: string;
+  quota: {
+    runsPerDay: number;
+    concurrentRuns: number;
+    maxTokenBudget: number;
+    documentsBytes: number;
+    retentionDays: number | null;
+  };
+  usage: {
+    workflows: number;
+    versions: number;
+    runs: number;
+    runsToday: number;
+    activeRuns: number;
+    failedRuns: number;
+    documents: number;
+    documentsBytes: number;
+    artifacts: number;
+    artifactsBytes: number;
+    tokensUsed: number;
+  };
+};
+type Member = { userId: string; email: string; name: string; role: string };
+type LoginSession = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  userAgent: string;
+  ip: string;
+  current: boolean;
+};
+function size(value: number) {
+  if (value < 1024) return value + " Б";
+  if (value < 1024 * 1024) return (value / 1024).toFixed(1) + " КiБ";
+  return (value / (1024 * 1024)).toFixed(1) + " МиБ";
+}
 function Settings() {
-  const [data, set] = useState<Session>(),
-    [error, warn] = useState("");
-  useEffect(() => {
-    session()
-      .then(set)
-      .catch((e) => warn(message(e)));
+  const [data, set] = useState<Session>();
+  const [overview, see] = useState<Overview>();
+  const [members, membersList] = useState<Member[]>([]);
+  const [sessions, setSessions] = useState<LoginSession[]>([]);
+  const [error, warn] = useState("");
+  const [notice, tell] = useState("");
+  const [busy, wait] = useState(false);
+  const [workspaceName, name] = useState("");
+  const [quota, quotas] = useState<Overview["quota"]>();
+  const publicProfile = data?.profile === "public";
+  const owner = data?.role === "owner";
+
+  const load = useCallback(async () => {
+    warn("");
+    try {
+      const current = await session();
+      set(current);
+      name(current.workspaceName ?? "");
+      const o = await api<Overview>("/workspace/overview");
+      see(o);
+      quotas(o.quota);
+      if (current.profile === "public") {
+        const [m, s] = await Promise.all([
+          api<{ items: Member[] }>("/workspace/members"),
+          publicRequest<{ items: LoginSession[] }>("/auth/sessions"),
+        ]);
+        membersList(m.items);
+        setSessions(s.items);
+      }
+    } catch (e) {
+      warn(message(e));
+    }
   }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function act(work: () => Promise<string | void>) {
+    if (busy) return;
+    wait(true);
+    warn("");
+    tell("");
+    try {
+      const result = await work();
+      if (typeof result === "string") tell(result);
+      await load();
+    } catch (e) {
+      warn(message(e));
+    } finally {
+      wait(false);
+    }
+  }
+
+  if (!data && error)
+    return (
+      <>
+        <h1>Рабочее пространство</h1>
+        <p role="alert">{error}</p>
+        <button onClick={() => void load()}>Повторить</button>
+      </>
+    );
+  if (!data || !overview)
+    return (
+      <>
+        <h1>Рабочее пространство</h1>
+        <p role="status">Загрузка настроек…</p>
+      </>
+    );
+  const u = overview.usage;
   return (
     <>
       <h1>Рабочее пространство</h1>
-      <p role="status">{error}</p>
-      {data && (
+      {error && <p role="alert">{error}</p>}
+      <p role="status">{notice}</p>
+      {publicProfile && data.user && (
+        <p>
+          Вы вошли как <strong>{data.user.name}</strong> · {data.user.email}
+        </p>
+      )}
+      {!publicProfile && (
+        <p>
+          Локальный профиль: данные принадлежат владельцу этого компьютера.
+          Публичный профиль с регистрацией включается только доверенной
+          серверной конфигурацией.
+        </p>
+      )}
+      <section className="panel" aria-labelledby="workspace-heading">
+        <h2 id="workspace-heading">Пространство · {overview.name}</h2>
+        <small>{data.workspaceId}</small>
+        <p>
+          Роль: <strong>{data.role}</strong>
+        </p>
+        {publicProfile && (
+          <>
+            <div className="workspace-list">
+              {data.workspaces?.map((w) => (
+                <div key={w.id} className={w.id === data.workspaceId ? "plus" : ""}>
+                  <span>
+                    {w.name} · {w.role} {w.id === data.workspaceId && "· активно"}
+                  </span>
+                  {w.id !== data.workspaceId && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        act(async () => {
+                          await publicRequest("/auth/workspace", { workspaceId: w.id });
+                          resetWorkspace();
+                          location.assign("/app/settings");
+                        })
+                      }
+                    >
+                      Переключить
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                void act(async () => {
+                  await publicRequest("/auth/workspaces", {
+                    name: String(new FormData(form).get("newWorkspace")),
+                  });
+                  resetWorkspace();
+                  location.assign("/app/settings");
+                });
+              }}
+            >
+              <label>
+                Новое пространство
+                <input name="newWorkspace" required maxLength={120} placeholder="Название" />
+              </label>
+              <button disabled={busy}>Создать пространство</button>
+            </form>
+          </>
+        )}
+        {owner && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(async () => {
+                await api(
+                  "/workspace",
+                  { name: workspaceName },
+                  undefined,
+                  "PATCH",
+                );
+                resetWorkspace();
+                location.reload();
+              });
+            }}
+          >
+            <label>
+              Название пространства
+              <input
+                value={workspaceName}
+                onChange={(e) => name(e.target.value)}
+                required
+                maxLength={120}
+              />
+            </label>
+            <button disabled={busy || workspaceName.trim() === overview.name}>
+              Сохранить название
+            </button>
+          </form>
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="usage-heading">
+        <h2 id="usage-heading">Обзор активности</h2>
+        <div className="metrics-grid">
+          <div><strong>{u.workflows}</strong><small>процессов</small></div>
+          <div><strong>{u.versions}</strong><small>версий</small></div>
+          <div><strong>{u.runs}</strong><small>запусков</small></div>
+          <div><strong>{u.runsToday}</strong><small>запусков сегодня</small></div>
+          <div><strong>{u.activeRuns}</strong><small>в работе / очереди</small></div>
+          <div><strong>{u.failedRuns}</strong><small>с ошибкой</small></div>
+          <div><strong>{u.documents}</strong><small>документов · {size(u.documentsBytes)}</small></div>
+          <div><strong>{u.tokensUsed}</strong><small>токенов списано</small></div>
+        </div>
+      </section>
+
+      {quota && (
+        <section className="panel" aria-labelledby="quota-heading">
+          <h2 id="quota-heading">Квоты и хранение</h2>
+          {!owner && <p>Изменять квоты может только владелец пространства.</p>}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!owner) return;
+              void act(async () => {
+                await api(
+                  "/workspace/quotas",
+                  {
+                    runsPerDay: quota.runsPerDay,
+                    concurrentRuns: quota.concurrentRuns,
+                    maxTokenBudget: quota.maxTokenBudget,
+                    documentsBytes: quota.documentsBytes,
+                    retentionDays: quota.retentionDays,
+                  },
+                  undefined,
+                  "PATCH",
+                );
+                return "Квоты сохранены";
+              });
+            }}
+          >
+            <label>
+              Запусков в сутки
+              <input
+                type="number"
+                min="1"
+                disabled={!owner}
+                value={quota.runsPerDay}
+                onChange={(e) =>
+                  quotas({ ...quota, runsPerDay: e.target.valueAsNumber || 1 })
+                }
+              />
+            </label>
+            <label>
+              Одновременных запусков
+              <input
+                type="number"
+                min="1"
+                max="64"
+                disabled={!owner}
+                value={quota.concurrentRuns}
+                onChange={(e) =>
+                  quotas({ ...quota, concurrentRuns: e.target.valueAsNumber || 1 })
+                }
+              />
+            </label>
+            <label>
+              Лимит токенов на запуск
+              <input
+                type="number"
+                min="0"
+                disabled={!owner}
+                value={quota.maxTokenBudget}
+                onChange={(e) =>
+                  quotas({ ...quota, maxTokenBudget: e.target.valueAsNumber || 0 })
+                }
+              />
+            </label>
+            <label>
+              Хранилище документов, байт
+              <input
+                type="number"
+                min="1"
+                disabled={!owner}
+                value={quota.documentsBytes}
+                onChange={(e) =>
+                  quotas({ ...quota, documentsBytes: e.target.valueAsNumber || 1 })
+                }
+              />
+            </label>
+            <label>
+              Срок хранения запусков, дней · пусто = бессрочно
+              <input
+                type="number"
+                min="1"
+                disabled={!owner}
+                value={quota.retentionDays ?? ""}
+                onChange={(e) =>
+                  quotas({
+                    ...quota,
+                    retentionDays: e.target.value === "" ? null : e.target.valueAsNumber || 1,
+                  })
+                }
+              />
+            </label>
+            {owner && (
+              <button disabled={busy}>Сохранить квоты</button>
+            )}
+          </form>
+        </section>
+      )}
+
+      {publicProfile && (
         <>
-          {data.workspaces?.map((w) => (
-            <p key={w.id}>
-              {w.name} · {w.role} {w.id === data.workspaceId && "· активно"}
+          <section className="panel" aria-labelledby="members-heading">
+            <h2 id="members-heading">Участники</h2>
+            {members.length === 0 ? (
+              <p>Загрузка участников…</p>
+            ) : (
+              <div className="members">
+                {members.map((m) => (
+                  <div key={m.userId} className="member-row">
+                    <span>
+                      {m.name} · {m.email}
+                    </span>
+                    {owner ? (
+                      <>
+                        <select
+                          aria-label={"Роль " + m.email}
+                          value={m.role}
+                          disabled={busy}
+                          onChange={(e) =>
+                            act(async () => {
+                              await api(
+                                "/workspace/members/" + m.userId,
+                                { role: e.target.value },
+                                undefined,
+                                "PATCH",
+                              );
+                              return "Роль обновлена";
+                            })
+                          }
+                        >
+                          <option value="owner">owner</option>
+                          <option value="editor">editor</option>
+                          <option value="viewer">viewer</option>
+                        </select>
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            confirm("Удалить участника " + m.email + "?") &&
+                            void act(async () => {
+                              await api(
+                                "/workspace/members/" + m.userId,
+                                undefined,
+                                undefined,
+                                "DELETE",
+                              );
+                              return "Участник удалён";
+                            })
+                          }
+                        >
+                          Удалить
+                        </button>
+                      </>
+                    ) : (
+                      <strong>{m.role}</strong>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {owner && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  void act(async () => {
+                    const fd = new FormData(form);
+                    await api("/workspace/members", {
+                      email: String(fd.get("email")),
+                      role: String(fd.get("role")),
+                    });
+                    form.reset();
+                    return "Участник добавлен";
+                  });
+                }}
+              >
+                <label>
+                  Email зарегистрированного пользователя
+                  <input name="email" type="email" required />
+                </label>
+                <label>
+                  Роль
+                  <select name="role" defaultValue="editor">
+                    <option value="owner">owner</option>
+                    <option value="editor">editor</option>
+                    <option value="viewer">viewer</option>
+                  </select>
+                </label>
+                <button disabled={busy}>Добавить участника</button>
+              </form>
+            )}
+            <p>
+              Роли: owner управляет участниками и квотами, editor создаёт и
+              запускает процессы, viewer только читает результаты.
             </p>
-          )) ?? <p>Локальный владелец</p>}
-          <small>{data.workspaceId}</small>
-          <p>
-            Вход в облачный аккаунт и переключение пространств требуют серверной
-            авторизации.
-          </p>
+          </section>
+
+          <section className="panel" aria-labelledby="security-heading">
+            <h2 id="security-heading">Безопасность аккаунта</h2>
+            <h3>Активные сессии</h3>
+            {sessions.length === 0 ? (
+              <p>Активных сессий не найдено.</p>
+            ) : (
+              sessions.map((s) => (
+                <div key={s.id} className="member-row">
+                  <span>
+                    {new Date(s.createdAt).toLocaleString("ru-RU")} ·{" "}
+                    {s.userAgent || "без user-agent"} {s.current && "· текущая"}
+                  </span>
+                  {!s.current && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void act(async () => {
+                          await publicRequest("/auth/sessions/" + s.id, undefined, "DELETE");
+                          return "Сессия отозвана";
+                        })
+                      }
+                    >
+                      Отозвать
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+            <h3>Сменить пароль</h3>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                void act(async () => {
+                  const fd = new FormData(form);
+                  if (fd.get("newPassword") !== fd.get("confirmPassword")) {
+                    throw new HttpError(422, "Пароли не совпадают");
+                  }
+                  await publicRequest("/auth/password", {
+                    currentPassword: String(fd.get("currentPassword")),
+                    newPassword: String(fd.get("newPassword")),
+                  });
+                  form.reset();
+                  return "Пароль изменён, другие сессии отозваны";
+                });
+              }}
+            >
+              <label>
+                Текущий пароль
+                <input name="currentPassword" type="password" autoComplete="current-password" required />
+              </label>
+              <label>
+                Новый пароль · от 12 символов
+                <input name="newPassword" type="password" autoComplete="new-password" minLength={12} required />
+              </label>
+              <label>
+                Повторите новый пароль
+                <input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} required />
+              </label>
+              <button disabled={busy}>Сменить пароль</button>
+            </form>
+            <div className="danger-actions">
+              <button
+                disabled={busy}
+                onClick={() =>
+                  act(async () => {
+                    await publicRequest("/auth/logout", {});
+                    resetWorkspace();
+                    location.assign("/");
+                  })
+                }
+              >
+                Выйти
+              </button>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Выйти на всех устройствах? Потребуется войти заново.",
+                    )
+                  )
+                    void act(async () => {
+                      await publicRequest("/auth/logout-all", {});
+                      resetWorkspace();
+                      location.assign("/");
+                    });
+                }}
+              >
+                Выйти на всех устройствах
+              </button>
+            </div>
+          </section>
         </>
       )}
     </>
   );
 }
+
 function About() {
   const [passed, set] = useState(false),
     sample = passed ? ok : fix;

@@ -1,6 +1,7 @@
 export default {
   testDir: "./web",
   testMatch: "*.spec.ts",
+  testIgnore: "saas.spec.ts",
   outputDir: "./data/browser-results",
   use: {baseURL:"http://127.0.0.1:5197", channel:"msedge"},
   expect: {timeout:10000},

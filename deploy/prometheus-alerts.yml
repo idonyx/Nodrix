@@ -1,0 +1,31 @@
+groups:
+  - name: nodrix
+    rules:
+      - alert: NodrixDown
+        expr: up{job="nodrix"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nodrix API is unavailable"
+      - alert: NodrixQueueBacklog
+        expr: nodrix_queue_oldest_seconds > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An outbox attempt has waited more than 60 seconds"
+      - alert: NodrixExpiredLeases
+        expr: nodrix_attempts_expired > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Expired attempt leases should be reclaimed by scheduler"
+      - alert: NodrixFailedRuns
+        expr: increase(nodrix_runs{status="failed"}[15m]) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than five runs failed in the last 15 minutes"

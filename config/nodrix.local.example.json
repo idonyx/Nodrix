@@ -1,0 +1,26 @@
+{
+  "profile": "local",
+  "database": {
+    "path": "../data/nodrix-local.sqlite3"
+  },
+  "webDist": "../web/dist",
+  "worker": true,
+  "models": {
+    "local": {
+      "endpoint": "http://127.0.0.1:11434/v1/chat/completions",
+      "model": "qwen2.5:7b-instruct",
+      "maxTokens": 512,
+      "inputBound": 4096,
+      "toolsBound": 6144,
+      "allowExternal": false,
+      "apiKeyEnv": "NODRIX_LOCAL_MODEL_KEY"
+    }
+  },
+  "quotas": {
+    "runsPerDay": 200,
+    "concurrentRuns": 4,
+    "maxTokenBudget": 8000,
+    "documentsBytes": 10485760,
+    "retentionDays": 30
+  }
+}
