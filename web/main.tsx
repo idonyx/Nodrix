@@ -16,10 +16,14 @@ import {
   type Kind,
   type Step,
 } from "./demo";
-import running from "../contracts/fixtures/hello/running.json";
-import done from "../contracts/fixtures/hello/succeeded.json";
-import input from "../contracts/fixtures/hello/input.json";
-
+import { api, HttpError, message } from "./api";
+import { Launch, Runs, Workflows, routePath, link } from "./runs";
+type RecordDraft = Draft & {
+  id: string;
+  revision: number;
+  latestVersionId: string | null;
+};
+type Saved = { id: string; revision: number; draft: Draft };
 const prefix = "hello:";
 const icons = { input: "↳", note: "T", report: "▤" };
 const position = (i: number) => ({ x: 48, y: 44 + i * 156 });
@@ -29,12 +33,39 @@ const initial = location.pathname.match(
 function read(id: string) {
   return JSON.parse(localStorage.getItem(prefix + id) ?? "null");
 }
-function App() {
-  const [id, setId] = useState(initial);
-  const [saved, setSaved] = useState(() => (initial ? read(initial) : null));
-  const [d, set] = useState<Draft>(saved?.draft ?? blank);
+function Editor() {
+  const [loaded, load] = useState<Saved>();
+  const [error, warn] = useState("");
+  const legacy = initial ? read(initial)?.draft : undefined;
+  useEffect(() => {
+    if (!initial || legacy) return;
+    api<RecordDraft>("/workflows/" + initial)
+      .then(({ id, revision, latestVersionId, ...draft }) => {
+        if (draft.definition.nodes.some((n) => !Object.hasOwn(types, n.type)))
+          throw new HttpError(
+            422,
+            "Редактор M1 поддерживает только шаги hello",
+          );
+        load({ id, revision, draft });
+      })
+      .catch((e) => warn(message(e)));
+  }, []);
+  if (initial && !legacy && !loaded)
+    return (
+      <section role="status">
+        {error || "Загрузка…"}
+        <a href="/">Новый процесс</a>
+      </section>
+    );
+  return <App loaded={loaded} legacy={legacy} />;
+}
+function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
+  const [saved, setSaved] = useState(loaded);
+  const latest = useRef(loaded);
+  const queue = useRef(Promise.resolve());
+  const [d, set] = useState<Draft>(loaded?.draft ?? legacy ?? blank);
   const [status, notify] = useState(
-    saved ? "Сохранено" : initial ? "Копия не найдена" : "Черновик",
+    loaded ? "Сохранено" : legacy ? "Перенос копии…" : "Черновик",
   );
   const [mode, show] = useState(
     d.sourceDirty ? "DSL" : innerWidth < 760 ? "Список" : "Схема",
@@ -43,8 +74,6 @@ function App() {
   const [panel, open] = useState("");
   const [query, search] = useState("");
   const [error, warn] = useState("");
-  const [run, start] = useState<"running" | "done" | "">("");
-  const [payload, send] = useState(input);
   const dialog = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLPreElement>(null);
@@ -91,27 +120,49 @@ function App() {
       if (next.sourceDirty) show("DSL");
     }
   }
-  async function save(copy = false) {
-    const key = copy || !id ? crypto.randomUUID() : id;
-    try {
-      await navigator.locks.request(prefix + key, () => {
-        if (!copy && (read(key)?.revision ?? 0) !== (saved?.revision ?? 0)) {
-          notify("Конфликт версий");
-          return;
-        }
-        const record = {
-          revision: copy ? 1 : (saved?.revision ?? 0) + 1,
-          draft: d,
-        };
-        localStorage.setItem(prefix + key, JSON.stringify(record));
-        history.replaceState(null, "", "/app/workflows/" + key);
-        setId(key);
-        setSaved(record);
+  function persist(copy = false) {
+    const task = queue.current.then(async () => {
+      const current = copy ? undefined : latest.current;
+      if (current?.draft === d) {
         notify("Сохранено");
-      });
-    } catch {
-      notify("Нет связи с хранилищем");
-    }
+        return current;
+      }
+      const record = current
+        ? await api<RecordDraft>(
+            "/workflows/" + current.id,
+            { ...d, revision: current.revision },
+            undefined,
+            "PUT",
+          )
+        : await api<RecordDraft>("/workflows", d);
+      const result = { id: record.id, revision: record.revision, draft: d };
+      latest.current = result;
+      history.replaceState(null, "", "/app/workflows/" + result.id);
+      setSaved(result);
+      notify("Сохранено");
+      return result;
+    });
+    queue.current = task.then(
+      () => {},
+      (e) =>
+        notify(
+          e instanceof HttpError && e.status === 409
+            ? "Конфликт версий"
+            : message(e),
+        ),
+    );
+    return task;
+  }
+  function save(copy = false) {
+    void persist(copy);
+  }
+  async function publish() {
+    const { id, revision } = await persist();
+    const version = await api<{ versionId: string }>(
+      "/workflows/" + id + "/versions",
+      { revision },
+    );
+    return version.versionId;
   }
   useEffect(() => {
     if (!dirty) return;
@@ -153,11 +204,6 @@ function App() {
     if (panel) dialog.current?.showModal();
     else dialog.current?.close();
   }, [panel]);
-  useEffect(() => {
-    if (run !== "running") return;
-    const timer = setTimeout(() => start("done"), 2000);
-    return () => clearTimeout(timer);
-  }, [run]);
   function inspect(key: string) {
     select(key);
     open("edit");
@@ -269,7 +315,7 @@ function App() {
           title="Сохранить (Ctrl+S)"
           onClick={() => save()}
         >
-          {status}
+          {dirty && status === "Сохранено" ? "Сохраняю…" : status}
         </button>
         <nav>
           {["Список", "Схема", "DSL"].map((m) => (
@@ -295,7 +341,11 @@ function App() {
         <section role="alert">
           Процесс изменён в другом окне.{" "}
           <button onClick={() => save(true)}>Сохранить копию</button>
-          <button onClick={() => location.reload()}>Открыть актуальную</button>
+          <button
+            onClick={() => window.open(location.href, "_blank", "noopener")}
+          >
+            Сравнить в новом окне
+          </button>
         </section>
       )}
       <main>
@@ -455,6 +505,9 @@ function App() {
         {mode !== "DSL" && (
           <button onClick={() => open("add")}>＋ Добавить шаг</button>
         )}
+        <a href={link("/app/runs" + (saved ? "?workflowId=" + saved.id : ""))}>
+          Запуски
+        </a>
         <small role="status">{reason || "Готово к запуску"} · Демо</small>
       </footer>
       <dialog
@@ -470,6 +523,7 @@ function App() {
           <>
             <h1>Процессы</h1>
             <a href="/">＋ Новый процесс</a>
+            <Workflows />{" "}
             {Object.keys(localStorage)
               .filter((k) => k.startsWith(prefix))
               .map((k) => (
@@ -619,72 +673,26 @@ function App() {
             </button>
           </div>
         )}
-        {panel === "run" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              try {
-                const obj = JSON.parse(
-                  String(new FormData(e.currentTarget).get("input")),
-                );
-                if (!obj || typeof obj !== "object" || Array.isArray(obj))
-                  throw Error();
-                send(obj);
-                start("running");
-                open("report");
-              } catch {
-                warn("Введите JSON-объект");
-              }
-            }}
-          >
-            <h1>Запуск · Демо</h1>Локально, без отправки данных
-            <label>
-              Вход (JSON)
-              <textarea
-                name="input"
-                aria-describedby="jsonError"
-                defaultValue={JSON.stringify(input)}
-              />
-            </label>
-            <p id="jsonError" role="alert">
-              {error}
-            </p>
-            <label>
-              Лимит токенов
-              <input type="number" min="0" required defaultValue="0" />
-            </label>
-            <button className="primary">Начать</button>
-          </form>
-        )}
-        {panel === "report" && Array.isArray(ordered) && (
-          <section aria-live="polite">
-            <h1>Отчёт · Демо</h1>
-            <strong>{run === "done" ? "✓ Выполнено" : "◷ Выполняется"}</strong>
-            {run === "done" && <h2>{ordered[1].config.text}</h2>}
-            <p>Токены не используются</p>
-            {(run === "done" ? done : running).nodes.map((s, i) => (
-              <details key={s.nodeId}>
-                <summary>
-                  {ordered[i].id} ·{" "}
-                  {s.status === "succeeded"
-                    ? "✓ Готово"
-                    : s.status === "running"
-                      ? "◷ В работе"
-                      : "Ожидает"}
-                </summary>
-                Попытка {s.attempt} · {s.startedAt?.slice(11, 19)} –{" "}
-                {s.finishedAt?.slice(11, 19)} UTC
-                {s.status === "succeeded" && (
-                  <pre>
-                    {JSON.stringify(i ? ordered[1].config : payload, null, 2)}
-                  </pre>
-                )}
-              </details>
-            ))}
-          </section>
-        )}
+        {panel === "run" && <Launch publish={publish} />}
       </dialog>
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+window.addEventListener("hashchange", () => location.reload());
+const route = routePath
+  .split("?")[0]
+  .match(/^\/app\/runs(?:\/([\da-f-]{36}))?$/);
+createRoot(document.getElementById("root")!).render(
+  route ? (
+    <Runs id={route[1]} />
+  ) : routePath === "/app/workflows" ? (
+    <div className="runs">
+      <a href="/">Новый процесс</a>
+      <a href={link("/app/runs")}>Запуски</a>
+      <h1>Процессы</h1>
+      <Workflows />
+    </div>
+  ) : (
+    <Editor />
+  ),
+);

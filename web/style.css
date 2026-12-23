@@ -321,3 +321,27 @@ pre {
     width: 40%;
   }
 }
+.runs {
+  width: min(100%, 720px);
+  margin: 0 auto;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.runs a,
+footer a {
+  display: inline-block;
+  color: var(--blue);
+}
+.runs details,
+.runs > div {
+  border-bottom: 1px solid var(--line);
+  padding-block: 8px;
+}
+.runs summary {
+  padding: 12px 0;
+}
+.runs pre {
+  white-space: pre-wrap;
+  background: var(--bg);
+  padding: 12px;
+}
