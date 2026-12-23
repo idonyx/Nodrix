@@ -20,3 +20,44 @@ print(len(index))
 ```
 
 23 примера прошли проверку. Неизвестный параметр input отклонён. Граф hello составлен по DSL.md, demo-pr взят из V1.md. Парсер, API, worker и интеграции не реализованы. До расширения реестра нужны схемы от владельцев. Открытые решения по окружению см. Questions.md.
+
+### 2026-12-23 · M1a · независимая проверка 01
+
+База v1 0517d13, автоматическая проверка 054e4f8. В корне main после установки requirements.lock:
+
+~~~powershell
+.venv\Scripts\python -m unittest discover -s tests/e2e -p test_v1_examples.py
+~~~
+
+3 теста прошли. Проверены 23 файла по индексу с FormatChecker, согласованность текста, графа и снимков hello, отказ при неизвестной опции input. Отдельная проба миграции 001 во временной БД показала WAL, foreign_keys=1, busy_timeout=5000, запрет UPDATE и DELETE версии, сохранение workspaceId после повторного открытия.
+
+### 2026-12-23 · Проверка восстановления 01
+
+main, API 77fef4e, аварийное завершение 61f5a5b, HTTP b0c8a05.
+
+~~~powershell
+$env:PYTHONPATH="src"
+.venv\Scripts\python -m unittest discover -s tests/e2e -v
+~~~
+
+5/5. В test_local_restart.py отдельный процесс завершён кодом 17 после фиксации running. После открытия той же SQLite и повтора POST один runId, input attempt=2, результат «Привет, мир!». Только чистые узлы hello. Uvicorn на временном порту 127.0.0.1 дал 200 для session и списка, 401 для чужого Origin. Сервер проверки остановлен. TestClient предупреждает о будущем отказе от httpx.
+
+Проверка 04 bfb2b52 в D:\AI-worktrees\ai через python -m unittest discover -s tests/intelligence прошла 6/6. База 0517d13, пути в зоне 04. Слияние после 02 по Roadmap. Реальные модели не проверялись.
+
+### 2026-12-23 · 01 · первый пакет main
+
+Контракт и 23 примера остаются на 0517d13f5b539caf29be6f7819ac39c036ed9f70. Реализация 77fef4e, проверки 61f5a5b и b0c8a05. Windows, Python 3.14.11, из корня:
+
+~~~powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.lock
+.venv\Scripts\python -m pip check
+$env:PYTHONPATH='src'
+.venv\Scripts\python -m unittest discover -s tests/e2e -v
+.venv\Scripts\python -m uvicorn platform_app.api:create_app --factory --app-dir src --host 127.0.0.1 --port 8000
+~~~
+
+Один процесс. БД %LOCALAPPDATA%\AIWorkflow\local.sqlite3, миграция 001 при старте. GET http://127.0.0.1:8000/api/v1/session проверен через Invoke-RestMethod. Web сохраняет HttpOnly cookie и использует workspaceId в префиксе V1. PUT передаёт revision, name, layout, definition, source, sourceDirty. digest версии — SHA-256 компактного json.dumps({definition,layout}, sort_keys=True, ensure_ascii=True) в UTF-8.
+
+
+Пока один поток и снимки узлов в runs. create_app принимает planner и executor. Повтор безопасен только для чистых узлов hello. DSL распознаёт точные примеры M0, форматирует hello. Остальные графы вне примеров и запуск demo-pr возвращают 503. В M1a нужны 02 и 03, в M1b — outbox, lease, пул, retry и отмена. Ветка 04 bfb2b52 проверена в D:\AI-worktrees\ai командой python -m unittest discover -s tests/intelligence (6/6). Слияние после 02, реальные модели не подключены.

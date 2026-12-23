@@ -1,0 +1,250 @@
+import json
+import os
+import secrets
+from contextlib import asynccontextmanager
+from pathlib import Path
+from threading import Event, Thread
+
+from fastapi import APIRouter, FastAPI, Header, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.exceptions import HTTPException as HTTPError
+
+from . import examples
+from .db import digest, initialize, save_run, uid, write
+from .dispatcher import loop
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Graph(Body):
+    definition: dict
+
+
+class Source(Body):
+    source: str
+
+
+class Draft(Graph):
+    name: str = Field(min_length=1)
+    source: str = ""
+    sourceDirty: bool = False
+    layout: dict = {}
+
+
+class Edit(Draft):
+    revision: int
+    source: str
+    sourceDirty: bool
+    layout: dict
+
+
+class Publish(Body):
+    revision: int
+
+
+class Start(Body):
+    versionId: str
+    input: dict
+    tokenLimit: int = Field(ge=0)
+
+
+def error(status, message, issues=None):
+    return JSONResponse(dict(code=f"HTTP_{status}", message=message, issues=issues or [],
+                             requestId=uid()), status_code=status)
+
+
+def check(graph):
+    issue = next(examples.schema.iter_errors(graph), None)
+    if issue:
+        raise HTTPException(422, f"Неверное определение {issue.json_path}")
+
+
+def create_app(path=None, *, planner=examples.plan, executor=examples.execute, worker=True):
+    path = path or Path(os.environ["LOCALAPPDATA"]) / "AIWorkflow" / "local.sqlite3"
+    engine, workspace = initialize(path)
+    token = secrets.token_urlsafe()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        stop = Event()
+        thread = Thread(target=loop, args=(stop, engine, planner, executor))
+        if worker:
+            thread.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            if worker:
+                thread.join()
+            engine.dispose()
+
+    app = FastAPI(lifespan=lifespan)
+
+    @app.middleware("http")
+    async def local(request: Request, call_next):
+        origin = request.headers.get("origin")
+        if request.url.hostname not in ("127.0.0.1", "localhost") or (
+            origin and origin != f"http://{request.headers['host']}"
+        ):
+            return error(401, "Только локальный доступ")
+        if request.url.path != "/api/v1/session" and request.cookies.get("session") != token:
+            return error(401, "Требуется сессия")
+        return await call_next(request)
+
+    @app.exception_handler(HTTPError)
+    async def http_error(request, exc):
+        return error(exc.status_code, exc.detail)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        return error(422, "Проверьте параметры запроса")
+
+    @app.exception_handler(NotImplementedError)
+    async def unavailable(request, exc):
+        return error(503, "Доступны только примеры M0")
+
+    @app.get("/api/v1/session")
+    def session(response: Response):
+        response.set_cookie("session", token, httponly=True, samesite="strict")
+        response.headers["Cache-Control"] = "no-store"
+        return dict(workspaceId=workspace)
+
+    api = APIRouter(prefix=f"/api/v1/workspaces/{workspace}")
+
+    def fetch(sql, table, key):
+        column = "draft" if table == "workflows" else "snapshot"
+        raw = sql(f"SELECT {column} FROM {table} WHERE id=?", (key,)).scalar()
+        if raw is None:
+            raise HTTPException(404, "Объект не найден")
+        return json.loads(raw)
+
+    def get(table, key):
+        with engine.connect() as db:
+            return fetch(db.exec_driver_sql, table, key)
+
+    @api.post("/dsl/parse")
+    def parse(body: Source):
+        if body.source not in examples.sources:
+            raise NotImplementedError
+        return examples.sources[body.source]
+
+    @api.post("/dsl/format")
+    def format_dsl(body: Graph):
+        check(body.definition)
+        if body.definition != examples.hello:
+            raise NotImplementedError
+        return examples.fixture("hello/source")
+
+    @api.post("/workflows", status_code=201)
+    def create(body: Draft):
+        check(body.definition)
+        draft = dict(body.model_dump(), id=uid(), revision=1, latestVersionId=None)
+        with write(engine) as sql:
+            sql("INSERT INTO workflows VALUES (?,?,?)", (draft["id"], workspace, json.dumps(draft)))
+        return draft
+
+    @api.get("/workflows/{key}")
+    def workflow(key: str):
+        return get("workflows", key)
+
+    @api.put("/workflows/{key}")
+    def edit(key: str, body: Edit):
+        check(body.definition)
+        with write(engine) as sql:
+            draft = fetch(sql, "workflows", key)
+            if draft["revision"] != body.revision:
+                raise HTTPException(409, "Черновик изменён")
+            draft.update(body.model_dump(), revision=body.revision + 1)
+            sql("UPDATE workflows SET draft=? WHERE id=?", (json.dumps(draft), key))
+        return draft
+
+    @api.post("/workflows/{key}/validate")
+    def validate(key: str, body: Graph):
+        workflow(key)
+        check(body.definition)
+        return examples.validate(body.definition)
+
+    @api.post("/workflows/{key}/versions", status_code=201)
+    def publish(key: str, body: Publish):
+        with write(engine) as sql:
+            draft = fetch(sql, "workflows", key)
+            if draft["revision"] != body.revision:
+                raise HTTPException(409, "Черновик изменён")
+            if draft["sourceDirty"]:
+                raise HTTPException(422, "Примените изменения DSL")
+            graph = draft["definition"]
+            check(graph)
+            issues = examples.validate(graph)["issues"]
+            if issues:
+                return error(422, "Недопустимый граф", issues)
+            number = sql("SELECT count(*)+1 FROM versions WHERE workflow=?", (key,)).scalar()
+            data = dict(definition=graph, layout=draft["layout"])
+            result = dict(versionId=uid(), number=number, digest=digest(data))
+            data.update(number=number, digest=result["digest"])
+            draft["latestVersionId"] = result["versionId"]
+            sql("INSERT INTO versions VALUES (?,?,?,?)",
+                (result["versionId"], key, number, json.dumps(data)))
+            sql("UPDATE workflows SET draft=? WHERE id=?", (json.dumps(draft), key))
+        return result
+
+    @api.get("/versions/{key}")
+    def version(key: str):
+        return get("versions", key)
+
+    @api.post("/runs", status_code=202)
+    def start(body: Start, idempotency_key: str = Header(min_length=1)):
+        data = body.model_dump()
+        fingerprint = digest(data)
+        with write(engine) as sql:
+            old = sql("SELECT id,body_hash FROM runs WHERE workspace=? AND request_key=?",
+                      (workspace, idempotency_key)).first()
+            if old:
+                if old.body_hash != fingerprint:
+                    raise HTTPException(409, "Ключ уже использован")
+                return dict(runId=old.id, status="queued")
+            graph = fetch(sql, "versions", body.versionId)["definition"]
+            check(graph)
+            if graph != examples.hello:
+                raise NotImplementedError
+            nodes = [dict(nodeId=n["id"], status="pending", attempt=0, startedAt=None,
+                          finishedAt=None, retryAt=None) for n in graph["nodes"]]
+            run = dict(id=uid(), versionId=body.versionId, status="queued", revision=1,
+                       usage=[], artifacts=[], nodes=nodes)
+            sql("INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)",
+                (run["id"], workspace, body.versionId, idempotency_key, fingerprint,
+                 json.dumps(data), "queued", json.dumps(run)))
+            save_run(sql, run)
+        return dict(runId=run["id"], status="queued")
+
+    @api.get("/runs/{key}")
+    def snapshot(key: str):
+        return get("runs", key)
+
+    def page(query, args, cursor):
+        with engine.connect() as db:
+            rows = db.exec_driver_sql(query + " ORDER BY rowid DESC LIMIT 26",
+                                      (*args, cursor)).all()
+        return dict(items=[json.loads(row[1]) for row in rows[:25]],
+                    nextCursor=str(rows[24][0]) if len(rows) > 25 else None)
+
+    @api.get("/workflows")
+    def workflows(cursor: int = 2**63 - 1):
+        result = page("SELECT rowid,draft FROM workflows WHERE rowid<?", (), cursor)
+        result["items"] = [{k: d[k] for k in ("id", "name", "revision", "latestVersionId")}
+                           for d in result["items"]]
+        return result
+
+    @api.get("/runs")
+    def history(workflowId: str | None = None, status: str | None = None,
+                cursor: int = 2**63 - 1):
+        return page("""SELECT rowid,snapshot FROM runs WHERE (? IS NULL OR version IN
+                       (SELECT id FROM versions WHERE workflow=?))
+                       AND (? IS NULL OR status=?) AND rowid<?""",
+                    (workflowId, workflowId, status, status), cursor)
+
+    app.include_router(api)
+    return app
