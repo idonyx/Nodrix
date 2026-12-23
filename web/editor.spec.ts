@@ -24,7 +24,9 @@ for (const width of [360, 1440])
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
       if (process.env.UPDATE_SCREENS)
-        await page.screenshot({ path: "screens/" + width + "-" + view + ".png" });
+        await page.screenshot({
+          path: "screens/" + width + "-" + view + ".png",
+        });
     }
     await expect(button("Запустить")).toBeDisabled();
     await shot("empty");
@@ -142,8 +144,9 @@ test("потерянный ответ, перезагрузка в процес�
   expect(keys[2]).not.toBe(keys[1]);
 });
 
-
-test("отказ публикации не запускает демо и сохраняет правки", async ({ page }) => {
+test("отказ публикации не запускает демо и сохраняет правки", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByText("Открыть пример").click();
   await page.getByRole("button", { name: "DSL", exact: true }).click();
@@ -151,8 +154,12 @@ test("отказ публикации не запускает демо и сох
   const changed = (await source.inputValue()).replace("мир!", "мир!!");
   await source.fill(changed);
   await page.getByText("Применить", { exact: true }).click();
-  await page.route("**/workflows/*/versions", route =>
-    route.fulfill({ status: 503, json: { message: "Доступны только примеры M0" } }));
+  await page.route("**/workflows/*/versions", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { message: "Доступны только примеры M0" },
+    }),
+  );
   await page.getByRole("button", { name: "Запустить" }).click();
   await page.getByText("Начать").click();
   await expect(page.getByText("Доступны только примеры M0")).toBeVisible();

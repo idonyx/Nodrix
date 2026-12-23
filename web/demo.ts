@@ -1,20 +1,36 @@
+import pr from "../contracts/fixtures/demo-pr/definition.json";
 import fixture from "../contracts/fixtures/empty.json";
 import hello from "../contracts/fixtures/hello/draft.json";
 
 const empty = fixture.definition;
-export const types = { input: "Вход", note: "Текст", report: "Отчёт" };
+export const types = {
+  input: "Вход",
+  note: "Текст",
+  report: "Отчёт",
+  branch: "Условие",
+  test: "Тесты",
+  review: "Ревью",
+};
 export type Kind = keyof typeof types;
 export type Step = {
   id: string;
   type: Kind;
-  config: { text?: string };
+  config: {
+    text?: string;
+    path?: string;
+    op?: string;
+    value?: unknown;
+    expr?: unknown;
+    profile?: string;
+    provider?: string;
+  };
   timeoutSec?: number;
   retry?: { maxAttempts?: number; baseSec?: number };
 };
 export type Graph = {
   schemaVersion: number;
   nodes: Step[];
-  edges: { from: string; to: string }[];
+  edges: { from: string; to: string; when?: boolean }[];
 };
 export type Draft = {
   name: string;
@@ -37,14 +53,66 @@ export const example: Draft = {
   source: hello.source,
 };
 
+export const demoPR: Draft = {
+  ...blank,
+  name: "Проверка PR",
+  definition: pr as Graph,
+  source: format(pr as Graph),
+  layout: Object.fromEntries(
+    pr.nodes.map((n, i) => [
+      n.id,
+      {
+        x: [200, 32, 368, 368, 212, 508, 200][i],
+        y: [32, 170, 170, 308, 446, 446, 584][i],
+      },
+    ]),
+  ),
+};
+function expression(tree: any): string {
+  if ("path" in tree) return tree.path;
+  if ("literal" in tree) return JSON.stringify(tree.literal);
+  if (tree.op === "not") return "(not " + expression(tree.arg) + ")";
+  return (
+    "(" +
+    expression(tree.left) +
+    " " +
+    tree.op +
+    " " +
+    expression(tree.right) +
+    ")"
+  );
+}
 export function format(g: Graph) {
   return [
     ...g.nodes.map(
       ({ id, type, config, ...options }) =>
-        `node ${id} ${type} ${JSON.stringify(config)}` +
+        `node ${id} ${type} ${JSON.stringify(type === "branch" && g.edges.filter((e) => e.from === id).length === 2 ? {} : config)}` +
         (Object.keys(options).length ? " with " + JSON.stringify(options) : ""),
     ),
-    ...g.edges.map((e) => e.from + " -> " + e.to),
+    ...g.edges
+      .filter((e) => e.when === undefined)
+      .map((e) => e.from + " -> " + e.to),
+    ...g.nodes
+      .filter((n) => n.type === "branch")
+      .flatMap((n) => {
+        const outgoing = g.edges.filter((e) => e.from === n.id);
+        const yes = outgoing.find((e) => e.when)?.to,
+          no = outgoing.find((e) => e.when === false)?.to;
+        const condition = n.config.expr
+          ? expression(n.config.expr)
+          : n.config.path +
+            " " +
+            (n.config.op === "gt"
+              ? ">"
+              : n.config.op === "contains"
+                ? "contains"
+                : "==") +
+            " " +
+            JSON.stringify(n.config.value);
+        return yes && no
+          ? [`if ${n.id} (${condition}) -> ${yes} else ${no}`]
+          : [];
+      }),
   ]
     .map((s) => s + "\n")
     .join("");
@@ -71,22 +139,24 @@ export function validate(g: Graph) {
 }
 
 export function chain(g: Graph) {
-  if (!g.nodes.length) return "Для запуска добавьте вход";
-  const order = (["input", "note", "report"] as const).map((type) =>
-    g.nodes.find((n) => n.type === type),
-  );
+  if (!g.nodes.some((n) => n.type === "input"))
+    return "Для запуска добавьте вход";
+  if (!g.nodes.some((n) => n.type === "report")) return "Добавьте отчёт";
   if (
-    g.nodes.length !== 3 ||
-    order.some((n) => !n) ||
-    g.edges.length !== 2 ||
-    !order
-      .slice(1)
-      .every((n, i) =>
-        g.edges.some((e) => e.from === order[i]?.id && e.to === n?.id),
-      )
+    g.nodes.some(
+      (n) => n.type !== "input" && !g.edges.some((e) => e.to === n.id),
+    )
   )
-    return "Для демо соедините Вход → Текст → Отчёт";
-  return order as Step[];
+    return "Соедините шаги";
+  for (const n of g.nodes.filter((n) => n.type === "branch")) {
+    if (
+      ![true, false].every((v) =>
+        g.edges.some((e) => e.from === n.id && e.when === v),
+      )
+    )
+      return "Соедините обе ветки условия";
+  }
+  return validate(g) ?? "";
 }
 
 const object = (o: any) => o && typeof o === "object" && !Array.isArray(o);
