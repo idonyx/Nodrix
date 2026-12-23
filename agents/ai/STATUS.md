@@ -1,3 +1,8 @@
+# Возобновление · 2026-12-23 17:07 · feature/ai · код e0d80b2
+
+Перед записью STATUS —  M src/intelligence/__init__.py,  M tests/intelligence/test_flow.py.
+M5 — усилены проверка доступа, запрет инструментов review, контроль total_tokens. PR и патчи 3/3. Блокер Ports 01. Далее python -m unittest discover -s tests/intelligence -v.
+
 # Возобновление · 2026-12-23 17:07 · feature/ai · код 49ec819
 
 Перед записью STATUS —  M agents/ai/STATUS.md,  M src/intelligence/__init__.py, ?? src/intelligence/changes.py, ?? tests/intelligence/test_changes.py.

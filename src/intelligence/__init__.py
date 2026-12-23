@@ -1,4 +1,4 @@
-"""V1 review executor. Connections and token bounds come from the trusted registry."""
+"""V1 AI executors. Connections and token bounds come from the trusted registry."""
 
 from . import changes
 from .calling import parse_calls, schemas, unique
@@ -103,9 +103,11 @@ def _execute(request, ports):
         return error("access_denied", "Пространство назначает только платформа.")
     if config != {"provider": "demo"} or kind != "review":
         workspace = getattr(ports, "workspace_id", None)
-        if not workspace or not getattr(ports, "authorize", lambda *_: False)(request.get("runId"), request.get("executionId")):
+        if (not workspace or not request.get("runId") or not request.get("executionId")
+                or not getattr(ports, "authorize", lambda *_: False)(request["runId"], request["executionId"])):
             return error("access_denied", "Нет доступа к запуску.")
-        if getattr(getattr(ports, "knowledge", None), "workspace_id", workspace) != workspace:
+        knowledge = getattr(ports, "knowledge", None)
+        if knowledge is not None and getattr(knowledge, "workspace_id", None) != workspace:
             return error("access_denied", "Чужой индекс.")
     if kind == "tool" and set(config) == {"name", "arguments"}:
         return tool(config["name"], config["arguments"], inputs, ports)
@@ -238,6 +240,8 @@ def agent(request, ports, provider, config):
             usage["status"] = "measured" if measured else "unknown"
             answer["usage"] = usage
             return answer
+        if not ports.authorize(request["runId"], request["executionId"]):
+            return error("access_denied", "Доступ к запуску отозван.")
         calls = answer["calls"]
         try:
             parsed = parse_calls(calls, config["tools"], seen)
@@ -271,7 +275,7 @@ def complete(request, ports, provider, messages, index=0, tools=None):
     if provider == "local":
         if url.hostname not in ("127.0.0.1", "::1") or url.scheme not in ("http", "https"):
             return error("invalid_endpoint", "Нужен локальный адрес 127.0.0.1 или ::1.")
-    elif not model.allow_external or url.scheme != "https":
+    elif model.allow_external is not True or url.scheme != "https":
         return error("external_denied", "Внешняя отправка требует разрешения и HTTPS.")
 
     try:
@@ -308,7 +312,10 @@ def complete(request, ports, provider, messages, index=0, tools=None):
         counts = data.get("usage")
         if isinstance(counts, dict):
             i, o = counts.get("prompt_tokens"), counts.get("completion_tokens")
-            if all(type(n) is int and n >= 0 for n in (i, o)):
+            if type(i) is int and i > 0 and type(o) is int and o >= 0:
+                total = counts.get("total_tokens", i + o)
+                if type(total) is not int or total != i + o:
+                    return error("invalid_usage", "Расход токенов не согласован. Резерв сохранён.")
                 usage.update(inputTokens=i, outputTokens=o, status="measured")
                 if i > bound or o > model.max_tokens:
                     return error("token_overrun", "Провайдер превысил границу токенов.")
@@ -316,7 +323,7 @@ def complete(request, ports, provider, messages, index=0, tools=None):
             raise TimeoutError
         choice = data["choices"][0]
         message = choice["message"]
-        if tools and message.get("tool_calls") and choice.get("finish_reason") == "tool_calls":
+        if tools and not message.get("function_call") and message.get("tool_calls") and choice.get("finish_reason") == "tool_calls":
             return {"calls": message["tool_calls"], "usage": usage}
         if message.get("tool_calls") or message.get("function_call"):
             return error("tool_denied", "Модель не может запускать инструменты напрямую.")
