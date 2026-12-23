@@ -117,6 +117,9 @@ class Runtime(unittest.TestCase):
         self.start()
         self.spec.update(timeoutSec=1, retry=dict(maxAttempts=2))
         t = "2026-01-01T00:00:01Z"
+        self.assertEqual(
+            engine.plan(self.run, t)["retryAt"], "2026-01-01T00:00:03+00:00"
+        )
         run = engine.transition(json.loads(json.dumps(self.run)), t, self.event)
         self.assertEqual(run["nodes"][1]["status"], "retry_wait")
         self.assertEqual(engine.plan(run, t)["retryAt"], "2026-01-01T00:00:03+00:00")
@@ -193,3 +196,28 @@ class Language(unittest.TestCase):
                     "issues"
                 ]
             )
+
+    def test_limits_and_options(self):
+        for size in (32, 33):
+            source = "node g branch {}\nif g (" + "not " * size + "true) -> g else g"
+            result = engine.parse(source)
+            if size == 32:
+                self.assertEqual(
+                    engine.parse(**engine.format(result["definition"])), result
+                )
+            else:
+                self.assertEqual(result["issues"][0]["code"], "DSL_LIMIT")
+        source = 'node start input {} with {"timeoutSec":4,"retry":{"maxAttempts":2}}'
+        self.assertEqual(
+            engine.format(engine.parse(source)["definition"])["source"].strip(), source
+        )
+
+    def test_graph_errors(self):
+        for change, code in [
+            (lambda d: d["edges"].append(d["edges"][0]), "DUPLICATE_EDGE"),
+            (lambda d: d["edges"].pop(), "UNREACHABLE"),
+            (lambda d: d["nodes"][1].update(type="unknown"), "SCHEMA"),
+        ]:
+            d = fixture("hello/definition")
+            change(d)
+            self.assertEqual(engine.validate(d)["issues"][0]["code"], code)
