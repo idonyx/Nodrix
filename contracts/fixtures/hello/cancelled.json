@@ -1,0 +1,35 @@
+{
+  "id": "00000000-0000-4000-8000-000000000006",
+  "versionId": "00000000-0000-4000-8000-000000000002",
+  "revision": 10,
+  "status": "cancelled",
+  "nodes": [
+    {
+      "nodeId": "start",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:00Z",
+      "finishedAt": "2026-01-01T00:00:01Z",
+      "retryAt": null,
+      "output": {}
+    },
+    {
+      "nodeId": "message",
+      "status": "cancelled",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": "2026-01-01T00:00:02Z",
+      "retryAt": null
+    },
+    {
+      "nodeId": "result",
+      "status": "cancelled",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": "2026-01-01T00:00:02Z",
+      "retryAt": null
+    }
+  ],
+  "usage": [],
+  "artifacts": []
+}

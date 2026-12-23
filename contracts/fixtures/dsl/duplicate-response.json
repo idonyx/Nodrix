@@ -1,0 +1,14 @@
+{
+  "definition": null,
+  "issues": [
+    {
+      "code": "DSL_DUPLICATE",
+      "message": "Повтор имени узла",
+      "path": "source",
+      "line": 2,
+      "column": 6,
+      "endLine": 2,
+      "endColumn": 11
+    }
+  ]
+}

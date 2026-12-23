@@ -1,0 +1,70 @@
+{
+  "id": "00000000-0000-4000-8000-000000000007",
+  "versionId": "00000000-0000-4000-8000-000000000003",
+  "revision": 3,
+  "status": "running",
+  "nodes": [
+    {
+      "nodeId": "diff",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:00Z",
+      "finishedAt": "2026-01-01T00:00:01Z",
+      "retryAt": null,
+      "output": {
+        "diff": "- return 1\n+ return 2",
+        "passed": false
+      }
+    },
+    {
+      "nodeId": "review",
+      "status": "running",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": null,
+      "retryAt": null
+    },
+    {
+      "nodeId": "tests",
+      "status": "running",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": null,
+      "retryAt": null
+    },
+    {
+      "nodeId": "gate",
+      "status": "pending",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": null,
+      "retryAt": null
+    },
+    {
+      "nodeId": "ok",
+      "status": "pending",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": null,
+      "retryAt": null
+    },
+    {
+      "nodeId": "fix",
+      "status": "pending",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": null,
+      "retryAt": null
+    },
+    {
+      "nodeId": "report",
+      "status": "pending",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": null,
+      "retryAt": null
+    }
+  ],
+  "usage": [],
+  "artifacts": []
+}

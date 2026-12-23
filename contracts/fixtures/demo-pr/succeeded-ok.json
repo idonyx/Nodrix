@@ -1,0 +1,92 @@
+{
+  "id": "00000000-0000-4000-8000-000000000008",
+  "versionId": "00000000-0000-4000-8000-000000000003",
+  "revision": 10,
+  "status": "succeeded",
+  "nodes": [
+    {
+      "nodeId": "diff",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:00Z",
+      "finishedAt": "2026-01-01T00:00:01Z",
+      "retryAt": null,
+      "output": {
+        "diff": "- return 1\n+ return 2",
+        "passed": true
+      }
+    },
+    {
+      "nodeId": "review",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": "2026-01-01T00:00:02Z",
+      "retryAt": null,
+      "output": {
+        "summary": "Возвращаемое значение изменено с 1 на 2",
+        "sources": []
+      }
+    },
+    {
+      "nodeId": "tests",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": "2026-01-01T00:00:02Z",
+      "retryAt": null,
+      "output": {
+        "passed": true,
+        "mode": "demo"
+      }
+    },
+    {
+      "nodeId": "gate",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:02Z",
+      "finishedAt": "2026-01-01T00:00:03Z",
+      "retryAt": null,
+      "output": {
+        "selected": true
+      }
+    },
+    {
+      "nodeId": "ok",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:03Z",
+      "finishedAt": "2026-01-01T00:00:04Z",
+      "retryAt": null,
+      "output": {
+        "text": "Тесты прошли"
+      }
+    },
+    {
+      "nodeId": "fix",
+      "status": "skipped",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": "2026-01-01T00:00:03Z",
+      "retryAt": null
+    },
+    {
+      "nodeId": "report",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:04Z",
+      "finishedAt": "2026-01-01T00:00:05Z",
+      "retryAt": null,
+      "output": {
+        "summary": "Возвращаемое значение изменено с 1 на 2",
+        "text": "Тесты прошли"
+      }
+    }
+  ],
+  "usage": [],
+  "artifacts": [],
+  "result": {
+    "summary": "Возвращаемое значение изменено с 1 на 2",
+    "text": "Тесты прошли"
+  }
+}

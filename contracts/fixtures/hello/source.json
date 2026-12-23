@@ -1,0 +1,3 @@
+{
+  "source": "node start input {}\nnode message note {\"text\":\"Привет, мир!\"}\nnode result report {}\nstart -> message\nmessage -> result\n"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "revision": 2,
+  "name": "hello",
+  "definition": {
+    "schemaVersion": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "input",
+        "config": {}
+      },
+      {
+        "id": "message",
+        "type": "note",
+        "config": {
+          "text": "Привет, мир!"
+        }
+      },
+      {
+        "id": "result",
+        "type": "report",
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "message"
+      },
+      {
+        "from": "message",
+        "to": "result"
+      }
+    ]
+  },
+  "source": "node start input {}\nnode message note {\"text\":\"Привет, мир!\"}\nnode result report {}\nstart -> message\nmessage -> result\n",
+  "sourceDirty": false,
+  "layout": {},
+  "latestVersionId": null
+}

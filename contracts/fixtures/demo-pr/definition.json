@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "nodes": [
+    {
+      "id": "diff",
+      "type": "input",
+      "config": {}
+    },
+    {
+      "id": "review",
+      "type": "review",
+      "config": {
+        "provider": "demo"
+      }
+    },
+    {
+      "id": "tests",
+      "type": "test",
+      "config": {
+        "profile": "demo"
+      }
+    },
+    {
+      "id": "gate",
+      "type": "branch",
+      "config": {
+        "path": "tests.passed",
+        "op": "eq",
+        "value": true
+      }
+    },
+    {
+      "id": "ok",
+      "type": "note",
+      "config": {
+        "text": "Тесты прошли"
+      }
+    },
+    {
+      "id": "fix",
+      "type": "note",
+      "config": {
+        "text": "Нужна проверка"
+      }
+    },
+    {
+      "id": "report",
+      "type": "report",
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "diff",
+      "to": "review"
+    },
+    {
+      "from": "diff",
+      "to": "tests"
+    },
+    {
+      "from": "tests",
+      "to": "gate"
+    },
+    {
+      "from": "gate",
+      "to": "ok",
+      "when": true
+    },
+    {
+      "from": "gate",
+      "to": "fix",
+      "when": false
+    },
+    {
+      "from": "review",
+      "to": "report"
+    },
+    {
+      "from": "ok",
+      "to": "report"
+    },
+    {
+      "from": "fix",
+      "to": "report"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "nodes": [
+    {
+      "id": "start",
+      "type": "input",
+      "config": {}
+    },
+    {
+      "id": "message",
+      "type": "note",
+      "config": {
+        "text": "Привет, мир!"
+      }
+    },
+    {
+      "id": "result",
+      "type": "report",
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "message"
+    },
+    {
+      "from": "message",
+      "to": "result"
+    }
+  ]
+}

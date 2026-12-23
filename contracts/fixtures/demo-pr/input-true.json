@@ -1,0 +1,4 @@
+{
+  "diff": "- return 1\n+ return 2",
+  "passed": true
+}

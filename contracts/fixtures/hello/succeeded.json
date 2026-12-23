@@ -1,0 +1,44 @@
+{
+  "id": "00000000-0000-4000-8000-000000000004",
+  "versionId": "00000000-0000-4000-8000-000000000002",
+  "revision": 10,
+  "status": "succeeded",
+  "nodes": [
+    {
+      "nodeId": "start",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:00Z",
+      "finishedAt": "2026-01-01T00:00:01Z",
+      "retryAt": null,
+      "output": {}
+    },
+    {
+      "nodeId": "message",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": "2026-01-01T00:00:02Z",
+      "retryAt": null,
+      "output": {
+        "text": "Привет, мир!"
+      }
+    },
+    {
+      "nodeId": "result",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:02Z",
+      "finishedAt": "2026-01-01T00:00:03Z",
+      "retryAt": null,
+      "output": {
+        "text": "Привет, мир!"
+      }
+    }
+  ],
+  "usage": [],
+  "artifacts": [],
+  "result": {
+    "text": "Привет, мир!"
+  }
+}

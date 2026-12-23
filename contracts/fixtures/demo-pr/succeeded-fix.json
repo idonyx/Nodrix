@@ -1,0 +1,92 @@
+{
+  "id": "00000000-0000-4000-8000-000000000007",
+  "versionId": "00000000-0000-4000-8000-000000000003",
+  "revision": 10,
+  "status": "succeeded",
+  "nodes": [
+    {
+      "nodeId": "diff",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:00Z",
+      "finishedAt": "2026-01-01T00:00:01Z",
+      "retryAt": null,
+      "output": {
+        "diff": "- return 1\n+ return 2",
+        "passed": false
+      }
+    },
+    {
+      "nodeId": "review",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": "2026-01-01T00:00:02Z",
+      "retryAt": null,
+      "output": {
+        "summary": "Возвращаемое значение изменено с 1 на 2",
+        "sources": []
+      }
+    },
+    {
+      "nodeId": "tests",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": "2026-01-01T00:00:02Z",
+      "retryAt": null,
+      "output": {
+        "passed": false,
+        "mode": "demo"
+      }
+    },
+    {
+      "nodeId": "gate",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:02Z",
+      "finishedAt": "2026-01-01T00:00:03Z",
+      "retryAt": null,
+      "output": {
+        "selected": false
+      }
+    },
+    {
+      "nodeId": "ok",
+      "status": "skipped",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": "2026-01-01T00:00:03Z",
+      "retryAt": null
+    },
+    {
+      "nodeId": "fix",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:03Z",
+      "finishedAt": "2026-01-01T00:00:04Z",
+      "retryAt": null,
+      "output": {
+        "text": "Нужна проверка"
+      }
+    },
+    {
+      "nodeId": "report",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:04Z",
+      "finishedAt": "2026-01-01T00:00:05Z",
+      "retryAt": null,
+      "output": {
+        "summary": "Возвращаемое значение изменено с 1 на 2",
+        "text": "Нужна проверка"
+      }
+    }
+  ],
+  "usage": [],
+  "artifacts": [],
+  "result": {
+    "summary": "Возвращаемое значение изменено с 1 на 2",
+    "text": "Нужна проверка"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "RUNNER_DENIED",
+    "message": "Изолированная среда недоступна",
+    "retryable": false
+  }
+}

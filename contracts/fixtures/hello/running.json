@@ -1,0 +1,35 @@
+{
+  "id": "00000000-0000-4000-8000-000000000004",
+  "versionId": "00000000-0000-4000-8000-000000000002",
+  "revision": 3,
+  "status": "running",
+  "nodes": [
+    {
+      "nodeId": "start",
+      "status": "succeeded",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:00Z",
+      "finishedAt": "2026-01-01T00:00:01Z",
+      "retryAt": null,
+      "output": {}
+    },
+    {
+      "nodeId": "message",
+      "status": "running",
+      "attempt": 1,
+      "startedAt": "2026-01-01T00:00:01Z",
+      "finishedAt": null,
+      "retryAt": null
+    },
+    {
+      "nodeId": "result",
+      "status": "pending",
+      "attempt": 0,
+      "startedAt": null,
+      "finishedAt": null,
+      "retryAt": null
+    }
+  ],
+  "usage": [],
+  "artifacts": []
+}
