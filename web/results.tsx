@@ -108,6 +108,7 @@ type Source = {
   documentId?: string;
   name?: string;
   chunkId?: string;
+  ordinal?: number;
   text?: string;
 };
 export type Output = {
@@ -125,6 +126,7 @@ export type Output = {
   omitted?: Finding[];
   diff?: string;
   patch?: string;
+  patchId?: string;
   selected?: boolean;
 };
 export function Result({ data }: { data: Output }) {
@@ -175,7 +177,7 @@ export function Result({ data }: { data: Output }) {
         <details>
           <summary>Изменения по файлам</summary>
           <Diff text={diff} />
-          {data.patch && (
+          {(data.patch || data.patchId) && (
             <button onClick={() => download(new Blob([diff]), "nodrix.patch")}>
               Скачать патч
             </button>
@@ -189,7 +191,8 @@ export function Result({ data }: { data: Output }) {
           data.sources.map((s, i) => (
             <details key={i}>
               <summary>
-                {s.name ?? s.documentId} · фрагмент {s.chunkId ?? i + 1}
+                {s.name ?? s.documentId} · фрагмент{" "}
+                {s.ordinal ?? s.chunkId ?? i + 1}
               </summary>
               <p>{s.text}</p>
               {s.documentId && (

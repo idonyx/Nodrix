@@ -373,7 +373,10 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
                 ? "Данные запуска"
                 : n.type === "report"
                   ? "Итог процесса"
-                  : "Демо")}
+                  : (n.config.provider ??
+                    n.config.profile ??
+                    n.config.query ??
+                    types[n.type]))}
         </small>
       </span>
     </button>
@@ -644,7 +647,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
         <a href={link("/app/runs" + (saved ? "?workflowId=" + saved.id : ""))}>
           Запуски
         </a>
-        <small role="status">{reason || "Готово к запуску"} · Демо</small>
+        <small role="status">{reason || "Готово к запуску"} · Nodrix</small>
       </footer>
       <dialog
         ref={dialog}

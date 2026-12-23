@@ -95,3 +95,25 @@ test("Мир сервера", async ({ page }) => {
   await page.getByLabel("Ход", { exact: true }).press("End", { timeout: 8000 });
   await expect(page.getByText(/Лимит исчерпан/)).toBeVisible();
 });
+test("Нет передачи без согласия и подключения", async ({ page }) => {
+  let runs = 0;
+  await page.route("**/workspaces/*/runs", (route) => {
+    runs++;
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.getByText("DSL", { exact: true }).click();
+  await page
+    .getByLabel("Исходник DSL")
+    .fill(
+      'node start input {}\nnode model llm {"provider":"openai","query":"Test"}\nnode end report {}\nstart -> model\nmodel -> end',
+    );
+  await page.getByText("Применить", { exact: true }).click();
+  await page.getByRole("button", { name: "Запустить" }).click();
+  await page.getByText("Начать").click();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await page.getByRole("checkbox").check();
+  await page.getByText("Начать").click();
+  await expect(page.getByText(/Недоступно подключение openai/)).toBeVisible();
+  expect(runs).toBe(0);
+});

@@ -290,7 +290,7 @@ function Report({ id }: { id: string }) {
         <>
           <div aria-live="polite">
             <strong>{label(run.status)}</strong>
-            {run.result?.text && <h2>{run.result.text}</h2>}
+            {typeof run.result?.text === "string" && <h2>{run.result.text}</h2>}
             {run.result && <Result data={run.result} />}
             {run.error?.code &&
               ["RUNNER_DENIED", "SANDBOX_UNAVAILABLE"].includes(
@@ -361,7 +361,9 @@ function Report({ id }: { id: string }) {
                     {a.error?.message}
                   </details>
                 ))}
-              {n.output && <Result data={n.output} />}
+              {n.output &&
+                version?.definition.nodes.find((step) => step.id === n.nodeId)
+                  ?.type !== "input" && <Result data={n.output} />}
               {n.error && <p role="alert">{n.error.message}</p>}
               <pre>{safeJSON(n.output)}</pre>
             </details>

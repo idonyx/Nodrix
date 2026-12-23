@@ -1,6 +1,6 @@
-# Возобновление · 2026-12-23 17:12:47
-feature/web · код fbef790. Рабочие файлы до фиксации —  M web/demo.ts,  M web/main.tsx,  M web/runs.tsx,  M web/screens/1440-editor.png,  M web/screens/1440-empty.png,  M web/screens/1440-report.png,  M web/screens/360-report.png,  M web/sections.spec.ts,  M web/world.tsx, ?? web/parameters.tsx
-13/13 Edge, включая серверный мир seed 123, сборка OK. Проверить последние изменения main, SaaS и VM пока отсутствуют.
+# Возобновление · 2026-12-23 17:14:04
+feature/web · код fe7358d. Рабочие файлы до фиксации —  M web/main.tsx,  M web/results.tsx,  M web/runs.tsx,  M web/screens/1440-dsl.png,  M web/screens/1440-editor.png,  M web/screens/1440-empty.png,  M web/screens/1440-report.png,  M web/screens/360-dsl.png,  M web/screens/360-editor.png,  M web/screens/360-empty.png,  M web/screens/360-report.png,  M web/sections.spec.ts
+14/14 Edge, сборка OK. Нет запроса к OpenAI. Реальные GitHub, SaaS и VM не проверены.
 Далее из web — npm.cmd run build и npm.cmd test с API main. Сверить git status -sb и git diff.
 <!-- resume-end -->
 
