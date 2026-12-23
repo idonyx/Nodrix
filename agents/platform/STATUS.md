@@ -30,3 +30,16 @@ print(len(index))
 ~~~
 
 3 теста прошли. Проверены 23 файла по индексу с FormatChecker, согласованность текста, графа и снимков hello, отказ при неизвестной опции input. Отдельная проба миграции 001 во временной БД показала WAL, foreign_keys=1, busy_timeout=5000, запрет UPDATE и DELETE версии, сохранение workspaceId после повторного открытия.
+
+### 2026-12-23 · Проверка восстановления 01
+
+main, API 77fef4e, аварийное завершение 61f5a5b, HTTP b0c8a05.
+
+~~~powershell
+$env:PYTHONPATH="src"
+.venv\Scripts\python -m unittest discover -s tests/e2e -v
+~~~
+
+5/5. В test_local_restart.py отдельный процесс завершён кодом 17 после фиксации running. После открытия той же SQLite и повтора POST один runId, input attempt=2, результат «Привет, мир!». Только чистые узлы hello. Uvicorn на временном порту 127.0.0.1 дал 200 для session и списка, 401 для чужого Origin. Сервер проверки остановлен. TestClient предупреждает о будущем отказе от httpx.
+
+Проверка 04 bfb2b52 в D:\AI-worktrees\ai через python -m unittest discover -s tests/intelligence прошла 6/6. База 0517d13, пути в зоне 04. Слияние после 02 по Roadmap. Реальные модели не проверялись.
