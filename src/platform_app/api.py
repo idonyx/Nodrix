@@ -7,12 +7,13 @@ from threading import Event, Thread
 
 from fastapi import APIRouter, FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as HTTPError
 
 from . import examples
-from .db import digest, initialize, save_run, uid, write
+from .db import ROOT, digest, initialize, save_run, uid, write
 from .dispatcher import loop
 
 
@@ -63,7 +64,8 @@ def check(graph):
         raise HTTPException(422, f"Неверное определение {issue.json_path}")
 
 
-def create_app(path=None, *, planner=examples.plan, executor=examples.execute, worker=True):
+def create_app(path=None, *, planner=examples.plan, executor=examples.execute, worker=True,
+               web_dist=ROOT / "web" / "dist"):
     path = path or Path(os.environ["LOCALAPPDATA"]) / "AIWorkflow" / "local.sqlite3"
     engine, workspace = initialize(path)
     token = secrets.token_urlsafe()
@@ -91,7 +93,11 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
             origin and origin != f"http://{request.headers['host']}"
         ):
             return error(401, "Только локальный доступ")
-        if request.url.path != "/api/v1/session" and request.cookies.get("session") != token:
+        route = request.url.path
+        public = route in ("/api/v1/session", "/", "/app", "/app/") or route.startswith(
+            ("/assets/", "/app/workflows/")
+        )
+        if not public and request.cookies.get("session") != token:
             return error(401, "Требуется сессия")
         return await call_next(request)
 
@@ -247,4 +253,14 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
                     (workflowId, workflowId, status, status), cursor)
 
     app.include_router(api)
+    if (web_dist / "index.html").is_file() and (web_dist / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=web_dist / "assets"))
+
+        @app.get("/")
+        @app.get("/app")
+        @app.get("/app/")
+        @app.get("/app/workflows/{workflow_id:uuid}")
+        def editor():
+            return FileResponse(web_dist / "index.html", headers={"Cache-Control": "no-cache"})
+
     return app

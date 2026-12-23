@@ -1,0 +1,55 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from platform_app.api import create_app
+from platform_app.examples import fixture
+
+
+class EditorTests(unittest.TestCase):
+    def test_direct_link_and_session_boundary(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            dist = root / "dist"
+            (dist / "assets").mkdir(parents=True)
+            (dist / "index.html").write_text("editor", encoding="utf8")
+            (dist / "assets/main.js").write_text("app", encoding="utf8")
+            app = create_app(root / "test.db", worker=False, web_dist=dist)
+            with TestClient(app, base_url="http://127.0.0.1") as client:
+                self.assertEqual(client.get("/").text, "editor")
+                self.assertEqual(client.get(f"/app/workflows/{uuid4()}").text, "editor")
+                self.assertEqual(client.get("/assets/main.js").text, "app")
+                self.assertEqual(client.get("/assets/missing.js").status_code, 404)
+                self.assertEqual(client.get("/", headers={"Host": "example.org"}).status_code, 401)
+                self.assertEqual(client.get("/api/v1/workspaces/x/workflows").status_code, 401)
+                client.get("/api/v1/session")
+                self.assertEqual(client.get("/api/v1/missing").status_code, 404)
+
+    def test_reopen_unapplied_source(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "test.db"
+            draft = fixture("hello/draft")
+            data = {key: draft[key] for key in ("name", "definition", "source", "sourceDirty")}
+            data["layout"] = {"start": {"x": 12, "y": -3}}
+            with TestClient(create_app(path, worker=False), base_url="http://127.0.0.1") as client:
+                workspace = client.get("/api/v1/session").json()["workspaceId"]
+                base = f"/api/v1/workspaces/{workspace}"
+                created = client.post(base + "/workflows", json=data).json()
+                self.assertEqual(created["source"], data["source"])
+                url = base + "/workflows/" + created["id"]
+                data.update(revision=created["revision"], sourceDirty=True,
+                            **fixture("dsl/duplicate-request"))
+                saved = client.put(url, json=data)
+                self.assertEqual(saved.status_code, 200)
+
+            with TestClient(create_app(path, worker=False), base_url="http://127.0.0.1") as client:
+                client.get("/api/v1/session")
+                reopened = client.get(url).json()
+                self.assertEqual(reopened, saved.json())
+                for key in ("source", "sourceDirty", "definition", "layout"):
+                    self.assertEqual(reopened[key], data[key])
+                response = client.post(url + "/versions", json={"revision": reopened["revision"]})
+                self.assertEqual(response.status_code, 422)
