@@ -1,3 +1,25 @@
+# Возобновление · 2026-12-23 17:08 · feature/runner
+Код 9bdf3c5, 79960f4, 3a99f15. Проверены снимки, SHA, выход 04, два прогона на имитации, отмена и карантин.
+Правок кода вне Git нет. Передача включает STATUS.md и runner/README.md.
+20/20 OK с intelligence 4313a73, git diff --check OK. main 4071729 без resolve_patch.
+Блокеры M4c — нет проверенной VM, образа, внешнего watchdog. M5 — нужен стенд с ACL 01.
+Далее у 01 после объединения выполнить $env:PYTHONPATH="src"; python -B -m unittest discover -s tests/runner -v
+
+## Передача 01 · M4a/M4c/M5
+
+Согласовать схему apply_patch_test с config {"type":"object","properties":{"profile":{"const":"vm"}},"required":["profile"],"additionalProperties":false}.
+Пример inputs {"patch":{"snapshotId":"00000000-0000-4000-8000-000000000001","patchId":"00000000-0000-4000-8000-000000000002"}}.
+Также поддержан полный выход 04 с baseSha, files и diff. Результат без VM совпадает с runner-denied.json.
+Внутренний профиль vm возвращает SANDBOX_UNAVAILABLE. Регистрировать только после согласования. Формат demo и БД RUN без изменений.
+01 реализует PatchPorts.resolve_patch(run_id, execution_id) по активной попытке, с проверкой ACL и актуального SHA, выдаёт Scope, Snapshot, Patch или PermissionError.
+04 и 01 сохраняют diff до вызова RUN и обеспечивают авторизованное скачивание. Если этих данных нет в хранилище, 01 потребуется хранить привязку патча к снимку, SHA, digest и разрешённым путям.
+Протокол сравнения и ограничения описаны в runner/README.md. Реальные квоты, удаление гостя, сеть и межпользовательский HTTP не проверены.
+Команда в worktree RUN с временным ZIP доверенного модуля 04 (после теста удалён).
+~~~powershell
+$zip="tests/runner/ai-$([guid]::NewGuid()).zip"
+git archive --format=zip -o $zip 4313a73:src intelligence
+try { $env:PYTHONPATH=$zip; python -B -m unittest discover -s tests/runner } finally {Remove-Item -LiteralPath $zip}
+~~~
 # RUN · M2 · передача 01
 
 feature/runner от af04ce6. SHA передачи — git log -1 --format=%H feature/runner -- agents/runner/STATUS.md.
@@ -32,4 +54,4 @@ dispatcher.py выбирает только ready[0]. Нужны подключ�
 Из корня worktree выполнено `python -B -m unittest discover -s tests/runner -v` — 4 из 4 OK.
 Проверены ветки demo-pr, отказ без изоляции, недоступные ссылки, неверный ввод, TIMEOUT,
 закрытие буфера после успеха обработки и таймаута, отдельный diff, сохранность входа и лимит вывода.
-Код задания не запускался. Удаление VM, ограничения гостя, отмена, SHA и применение патча не проверялись.
+Код 79960f4 и 3a99f15. 19/19 OK c15c35f. Обнаружен расширенный вывод 04 на 4313a73, сверить поля и отсутствие LF.
