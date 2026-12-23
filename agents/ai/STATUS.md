@@ -1,3 +1,23 @@
+# Возобновление · 2026-12-23 17:07 · feature/ai · код e0d80b2
+
+Перед записью STATUS —  M src/intelligence/__init__.py,  M tests/intelligence/test_flow.py.
+M5 — усилены проверка доступа, запрет инструментов review, контроль total_tokens. PR и патчи 3/3. Блокер Ports 01. Далее python -m unittest discover -s tests/intelligence -v.
+
+# Возобновление · 2026-12-23 17:07 · feature/ai · код 49ec819
+
+Перед записью STATUS —  M agents/ai/STATUS.md,  M src/intelligence/__init__.py, ?? src/intelligence/changes.py, ?? tests/intelligence/test_changes.py.
+PR и патчи — python -m unittest discover -s tests/intelligence -p test_changes.py -v 3/3, включая git apply --check. Нет реальных моделей, Ports у 01. Далее git show main:src/platform_app/ports.py и проверка M5.
+
+# Возобновление · 2026-12-23 17:06 · feature/ai · код 49ec819
+
+Перед записью STATUS —  M agents/ai/STATUS.md,  M src/intelligence/__init__.py, ?? src/intelligence/changes.py.
+Сохранены PR и патчи, добавлен формат 05 (message, omitted, заголовок JSON). 16/16 до правки. 01 адаптирует Ports к обязательному workspace_id. Далее добавить тесты и выполнить python -m unittest discover -s tests/intelligence -p test_changes.py.
+
+# Возобновление · 2026-12-23 · feature/ai · код 49ec819
+
+Рабочие изменения перед записью STATUS.md —  M src/intelligence/__init__.py, ?? src/intelligence/changes.py.
+M3a бюджет и инструменты готовы. PR и патчи в работе. python -m unittest discover -s tests/intelligence — 16/16, новых тестов PR пока нет. На main 4313a73 появились Ports.workspace, Knowledge() и формат 05. Блокер — несовместимость нового конструктора. Далее git show main:src/platform_app/ports.py, вернуть совместимость, проверить diff 05 и патчи.
+
 # 04 · Передача координатору 01 · M3a
 
 feature/ai, первый пакет bfb2b52, база 01 b262b27 включена без переписывания истории. Дополнительно сверен V1 на f147435, изменения затрагивают редактор. SHA передачи — git log -1 --format=%H feature/ai -- agents/ai/STATUS.md.
