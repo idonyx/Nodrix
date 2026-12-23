@@ -1,8 +1,29 @@
-# Возобновление · 2026-12-23 17:15:14
-feature/web · код b68650e. Рабочие файлы до фиксации —  M web/navigation.tsx,  M web/runs.tsx,  M web/screens/1440-report.png,  M web/screens/360-report.png,  M web/sections.spec.ts,  M web/sections.tsx
-Сборка и 15/15 Edge OK. Прямые ссылки, отказ GitHub. Блокеры SaaS, реальные подключения и VM.
+# Возобновление · 2026-12-23 17:15:47
+feature/web · код 10358a6. Рабочее дерево кода чистое.
+Код готов к интеграции 01. Сборка и 15/15 Edge на b660cd0, сверка eb2bf95. Нет SaaS API, реальных подключений и VM. Незакоммиченного кода нет.
 Далее из web — npm.cmd run build и npm.cmd test с API main. Сверить git status -sb и git diff.
 <!-- resume-end -->
+
+## Передача 03 · 23 декабря · код 10358a6
+
+Принимать feature/web до 10358a6 включительно. После eb2bf95 из основного кода остаётся импорт PR, проверка SHA и прямые ссылки. Прежняя передача M1b ниже историческая. Ограничения M0 на DSL, историю и отмену сняты. API parse/format/validate, сохранение, версии, попытки, отмена, история, отчёт, оба исхода demo-pr, документы, подключения, узлы расширений, мир и просмотр патча. /app/about показывает примеры общих фикстур. /app/world воспроизводит два журнала play/replay 05 (884ce89), отчёт world_action получает реальный журнал сервера.
+
+Проверка из корня ветки 03 на Windows после npm ci в web. Использован установленный venv 01 только для Python. Без записи в checkout 01. Сборка Vite предупреждает о размере JS и директивах React.
+
+~~~powershell
+git archive --format=zip -o web/node_modules/platform.zip b660cd0 contracts src migrations runner
+Expand-Archive web/node_modules/platform.zip web/node_modules/fixture-platform -Force
+$env:PATH="D:/AI Workflow & Coding Platform/.venv/Scripts;$env:PATH"
+$env:PYTHONPATH=(Resolve-Path web/node_modules/fixture-platform/src).Path+";"+(Resolve-Path web/node_modules/fixture-platform).Path
+$env:TEST_BUILD='1'
+Set-Location web
+npm.cmd run build
+npm.cmd test -- --fully-parallel --workers=4 --timeout=20000
+~~~
+
+15/15 Edge. Снимки web/screens/{360,1440}-{empty,editor,dsl,report,world}.png, обновление через UPDATE_SCREENS=1. Tab и Enter на «Добавить вход», дважды «Следующий шаг», Escape, DSL, изменить текст, «Применить», Ctrl+S, обновить, «Запустить», «Начать», открыть попытку. На телефоне перейти через меню в историю. Проверены конфликт окон, ошибочный DSL, отказ публикации, потерянный ответ, перезагрузка при running, повтор версии, отмена, ветки PR, мир с seed 123, индекс, отказ GitHub и блокировка модели. Подмены тестов — задержка slow, потеря ответа после 202, 503 версии и блокировка POST для отрицательного сценария модели.
+
+Блокеры 01. GET session даёт только workspaceId. Нет согласованных входа, смены пространства и назначения ролей. В настройках показана локальная сессия. Нужны маршруты, политика авторизации и публичный домен для SEO и sitemap. Не публиковать закрытый редактор, сохранён noindex. Для живых проверок нужны настройка github и снимок PR, модели и файлы, выделенная VM. Подключены формы и результаты, но реальная генерация патчей, свежесть живого PR, VM, платные запросы и SaaS-изоляция не проверены. Перезапуск сервера в браузерном тесте не проводился. Контракт и миграции не менялись.
 
 # 03 · M1b · запуск и история
 
