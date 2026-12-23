@@ -1,3 +1,6 @@
+### Возобновление · 2026-12-23 19:30 · main · 7affae3 (origin/main)
+Портативный MinGit 2.56.1 в `data/tools/git`; ветка main запушена в `https://github.com/idonyx/Nodrix.git` (7affae3). GitHub Actions CI на windows-latest **success**: run 51381104130, Python suites и Playwright local/public на чистом раннере. Рабочих изменений кода нет; обновление документации о Git/CI — следующий коммит. Внешние блокеры прежние (LLM, VM, webhook/TLS-стенд, домен/хостинг).
+
 ### Возобновление · 2026-12-23 18:38 · main (ZIP без Git) · финальный прогон
 Финальная регрессия после последних правок: default Python **115** (engine 10, intelligence 28, connectors 18 — 1 skip, runner 20, e2e 39 — 4 skip), 5 live-тестов пропущены без env. `tsc` и Vite build OK. Edge local **15/15**, public **5/5**. Живые opt-in: PostgreSQL 17.4 **3/3**, Redis 8.12.2+Celery 5.7 **1/1**, GitHub read-only **1/1**. Временные PostgreSQL/Redis в `data/tools` остановлены и удалены; повторные команды — в README/`docs/DEMO.md`. Открыты только внешние ресурсы: реальный LLM-ключ/endpoint, учебный GitHub PR/стенд webhook, одноразовая VM, TLS-хостинг/домен/бюджет и внешний CI/нагрузочный стенд. Git в PATH отсутствует, всё незакоммичено (ZIP).
 
