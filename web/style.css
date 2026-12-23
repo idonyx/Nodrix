@@ -857,3 +857,28 @@ dialog nav a {
     padding-inline: 16px;
   }
 }
+.legal-page {
+  max-width: 920px;
+  padding-top: 44px;
+  padding-bottom: 64px;
+}
+.legal-page h1 {
+  font-size: clamp(32px, 4.2vw, 52px);
+  line-height: 1.08;
+  margin: 8px 0 20px;
+}
+.legal-page h2 {
+  font-size: clamp(22px, 2.2vw, 30px);
+  margin: 34px 0 12px;
+}
+.legal-page p,
+.legal-page li {
+  line-height: 1.65;
+  color: #394d66;
+}
+.legal-page ul {
+  padding-left: 22px;
+}
+.legal-page li {
+  margin: 8px 0;
+}

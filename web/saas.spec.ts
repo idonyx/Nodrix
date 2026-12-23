@@ -166,13 +166,28 @@ test("публичная страница, robots и sitemap не открыва
   expect(robots.status()).toBe(200);
   const text = await robots.text();
   expect(text).toContain("Allow: /welcome");
+  expect(text).toContain("Allow: /privacy");
   expect(text).toContain("Disallow: /app/");
   expect(text).toContain("Sitemap:");
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.status()).toBe(200);
   const xml = await sitemap.text();
   expect(xml).toContain("/welcome</loc>");
+  expect(xml).toContain("/privacy</loc>");
   expect(xml).not.toContain("/app/");
+
+  await page.goto("/privacy");
+  await expect(
+    page.getByRole("heading", { name: "Данные и конфиденциальность" }),
+  ).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "index, follow",
+  );
+  const icon = await request.get("/favicon.svg");
+  expect(icon.status()).toBe(200);
+  const manifest = await request.get("/manifest.webmanifest");
+  expect(manifest.status()).toBe(200);
 
   await page.goto("/");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(

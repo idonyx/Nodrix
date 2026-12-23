@@ -21,6 +21,7 @@ import {
 import { api, HttpError, message, session, type Session } from "./api";
 import { AuthScreen } from "./auth";
 import { Landing } from "./landing";
+import { Privacy } from "./privacy";
 import { Launch, Runs, Workflows } from "./runs";
 import { Shell, Navigation, routePath, link } from "./navigation";
 type RecordDraft = Draft & {
@@ -988,6 +989,7 @@ function BootApp() {
   const path = routePath.split("?")[0];
   if (boot.kind === "anon") {
     if (path === "/welcome" || path === "/welcome/") return <Landing />;
+    if (path === "/privacy" || path === "/privacy/") return <Privacy />;
     if (path === "/app/register") return <AuthScreen mode="register" />;
     if (path === "/app/forgot-password") return <AuthScreen mode="forgot" />;
     if (path === "/app/reset-password") return <AuthScreen mode="reset" />;
@@ -998,6 +1000,7 @@ function BootApp() {
   )
     return <RedirectHome />;
   if (path === "/welcome" || path === "/welcome/") return <Landing authenticated />;
+  if (path === "/privacy" || path === "/privacy/") return <Privacy />;
   if (path === "/app/forgot-password") return <AuthScreen mode="forgot" />;
   if (path === "/app/reset-password") return <AuthScreen mode="reset" />;
   return <AppRoutes />;

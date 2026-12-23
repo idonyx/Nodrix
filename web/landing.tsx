@@ -1,30 +1,13 @@
-import { useEffect } from "react";
 import editorShot from "./screens/1440-editor.png";
 import reportShot from "./screens/1440-report.png";
 import worldShot from "./screens/1440-world.png";
+import { usePublicSeo } from "./seo";
 
 export function Landing({ authenticated = false }: { authenticated?: boolean }) {
-  useEffect(() => {
-    document.title = "Nodrix · визуальный конструктор AI-процессов";
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "robots";
-      document.head.appendChild(meta);
-    }
-    meta.content = "index, follow";
-    const description = document.querySelector<HTMLMetaElement>(
-      'meta[name="description"]',
-    );
-    if (description)
-      description.content =
-        "Nodrix — визуальная платформа для сборки и запуска AI-процессов: собственный DAG-движок, DSL, знания, GitHub-ревью, отчёты о попытках и расходах.";
-    const restore = meta.content;
-    return () => {
-      meta!.content = "noindex";
-      void restore;
-    };
-  }, []);
+  usePublicSeo(
+    "Nodrix · визуальный конструктор AI-процессов",
+    "Nodrix — визуальная платформа для сборки и запуска AI-процессов: собственный DAG-движок, DSL, знания, GitHub-ревью, отчёты о попытках и расходах.",
+  );
   return (
     <div className="landing">
       <header className="landing-nav">
@@ -242,6 +225,7 @@ export function Landing({ authenticated = false }: { authenticated?: boolean }) 
       <footer className="landing-footer">
         <span>Nodrix · визуальная оркестрация AI-процессов</span>
         <span>
+          <a href="/privacy">Конфиденциальность</a> ·{" "}
           <a href="/app/login">Войти</a> · <a href="/app/register">Регистрация</a>
         </span>
       </footer>

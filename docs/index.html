@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nodrix — визуальный конструктор AI-процессов</title>
+  <meta name="description" content="Nodrix — публичная платформа для визуальной сборки и исполнения AI-процессов: свой DAG-движок, DSL, знания, GitHub-ревью, отчёты о попытках и расходах.">
+  <meta name="theme-color" content="#214acc">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./"><span class="mark">N</span> Nodrix</a>
+  <nav aria-label="Навигация по сайту">
+    <a href="#features">Возможности</a>
+    <a href="#screens">Интерфейс</a>
+    <a href="#architecture">Архитектура</a>
+    <a href="#verified">Проверено</a>
+    <a href="#run">Запуск</a>
+    <a href="privacy.html">Данные</a>
+    <a class="button small" href="https://github.com/idonyx/Nodrix">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">AI-процессы без магии</p>
+      <h1>Соберите процесс.<br>Запустите версию.<br>Разберите каждую попытку.</h1>
+      <p class="lead">Nodrix — открытая платформа для визуальной сборки и исполнения
+        AI-процессов. Соедините шаги на холсте или опишите граф в DSL, подключите
+        знания и модель, а затем посмотрите результат по веткам, попыткам и токенам.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/idonyx/Nodrix">Исходный код</a>
+        <a class="quiet" href="#run">Как запустить локально →</a>
+      </div>
+      <ul class="checks">
+        <li>Собственный DAG-планировщик и язык процессов</li>
+        <li>Изолированные пространства, роли и квоты</li>
+        <li>MD/TXT-источники со ссылками на фрагменты</li>
+        <li>GitHub PR только на чтение · патчи без записи в репозиторий</li>
+      </ul>
+    </div>
+    <figure class="hero-shot">
+      <img src="media/editor.png" width="1440" height="900" alt="Редактор Nodrix: холст процесса, параметры шага и версии">
+      <figcaption>Редактор: холст, DSL, история версий и запуск одной кнопкой.</figcaption>
+    </figure>
+  </section>
+
+  <section class="stats" aria-label="Факты о проекте">
+    <div><strong>115</strong><span>Python-тестов<small>SQLite-профиль</small></span></div>
+    <div><strong>20</strong><span>браузерных сценариев<small>Edge, 360/1440 px</small></span></div>
+    <div><strong>3 + 1 + 1</strong><span>живых интеграции<small>PostgreSQL · Celery/Redis · GitHub</small></span></div>
+    <div><strong>0</strong><span>секретов в репозитории<small>только env-ссылки</small></span></div>
+  </section>
+
+  <section id="features" class="section">
+    <p class="eyebrow">Что уже работает</p>
+    <h2>Не демо-обёртка, а платформа</h2>
+    <div class="grid">
+      <article>
+        <span class="icon">◇</span>
+        <h3>Холст и DSL</h3>
+        <p>Пустой черновик, добавление узлов и связей с клавиатуры, двустороннее
+          преобразование графа и текста, диагностика с номером строки. Версия
+          неизменяема, черновик защищён от одновременной перезаписи.</p>
+      </article>
+      <article>
+        <span class="icon">⌘</span>
+        <h3>DAG-движок</h3>
+        <p>Ветвление, join, повтор с паузой, отмена, поздние ответы,
+          восстановление после перезапуска. Независимые шаги действительно
+          выполняются параллельно.</p>
+      </article>
+      <article>
+        <span class="icon">M</span>
+        <h3>Модели и знания</h3>
+        <p>Локальная модель и OpenAI-совместимый endpoint, верхняя граница
+          контекста, общий бюджет запуска, резервирование до вызова и явный учёт
+          неизвестного расхода. Инструкция шага и передача результата следующему
+          агенту.</p>
+      </article>
+      <article>
+        <span class="icon">±</span>
+        <h3>GitHub и патчи</h3>
+        <p>Подписанные webhook-события, повтор доставки без дублей, статический
+          и LLM-анализ diff, проверка свежести SHA. Предложенный патч можно
+          скачать даже без VM.</p>
+      </article>
+      <article>
+        <span class="icon">◎</span>
+        <h3>Публичный SaaS-контур</h3>
+        <p>Регистрация, вход, HttpOnly-сессии, CSRF, восстановление пароля, отзыв
+          сессий, несколько пространств, роли owner/editor/viewer, изоляция
+          объектов и аудит.</p>
+      </article>
+      <article>
+        <span class="icon">▤</span>
+        <h3>Эксплуатация</h3>
+        <p>Квоты на запуски, конкурентность и документы, срок хранения, очистка
+          истории, health/ready, метрики Prometheus, PostgreSQL, проверенный
+          перенос SQLite → PostgreSQL, Redis + Celery worker.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="screens" class="section alt">
+    <p class="eyebrow">Интерфейс</p>
+    <h2>От входа до отчёта</h2>
+    <div class="screens">
+      <figure>
+        <img src="media/login.png" width="1440" height="860" loading="lazy" alt="Экран входа Nodrix на десктопе">
+        <figcaption>Вход: единый экран для локального и публичного профиля.</figcaption>
+      </figure>
+      <figure>
+        <img src="media/report.png" width="1440" height="900" loading="lazy" alt="Отчёт о запуске Nodrix: шаги, попытки и расходы">
+        <figcaption>Отчёт: результат, пропущенные ветки, попытки и расход токенов.</figcaption>
+      </figure>
+      <figure>
+        <img src="media/settings.png" width="1440" height="900" loading="lazy" alt="Кабинет пространства Nodrix: обзор активности и квоты">
+        <figcaption>Кабинет: пространства, участники, квоты, сессии и активность.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="architecture" class="section">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Как устроено</p>
+        <h2>Планировщик отдельно от транспорта</h2>
+        <p>Решения приняты чистым планировщиком. Он вычисляет готовые узлы,
+          пропуски и финал по снимку графа. Платформа атомарно записывает
+          попытки и outbox, а исполнители получают только конкретную попытку с
+          ограниченными входами.</p>
+        <p>Локальный профиль использует SQLite и пул потоков; публичный —
+          аккаунты, PostgreSQL, Redis и Celery. В обоих случаях вызывается один
+          и тот же <code>claim/finish</code>; переход на очередь не меняет
+          семантику ветвления, retry и финала.</p>
+        <p>Модели, поиск знаний, GitHub и проверка патча подключаются через
+          доверенные порты. Узел не может сам выбрать чужой документ, снимок или
+          ключ: права и область данных проверяются до вызова.</p>
+      </div>
+      <ol class="flow">
+        <li><b>React + DSL</b><span>холст, редактор, отчёт</span></li>
+        <li><b>FastAPI</b><span>сессии, CSRF, членство, роли</span></li>
+        <li><b>Planner</b><span>чистые решения по DAG</span></li>
+        <li><b>Outbox → Pool / Redis+Celery</b><span>одна попытка — один claim</span></li>
+        <li><b>Trusted ports</b><span>модели · знания · GitHub · VM-контроллер</span></li>
+        <li><b>SQLite / PostgreSQL</b><span>версии, попытки, артефакты, аудит</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="verified" class="section alt">
+    <p class="eyebrow">Измеренные результаты</p>
+    <h2>Что проверено и чем</h2>
+    <table>
+      <thead><tr><th>Проверка</th><th>Результат</th><th>Условия</th></tr></thead>
+      <tbody>
+        <tr><td>Python-наборы</td><td><b>115 OK</b>, 5 live skip</td><td>engine 10 · intelligence 28 · connectors 18 · runner 20 · e2e 39</td></tr>
+        <tr><td>Браузер</td><td><b>20 / 20</b></td><td>Edge, local 15 + public 5, 360/1440 px</td></tr>
+        <tr><td>PostgreSQL</td><td><b>3 / 3 live</b></td><td>PostgreSQL 17.4: запуск, публичный профиль, перенос SQLite</td></tr>
+        <tr><td>Очередь</td><td><b>1 / 1 live</b></td><td>Redis 8.12.2 + Celery 5.7, solo worker, hello от API до финала</td></tr>
+        <tr><td>GitHub</td><td><b>1 / 1 live</b></td><td>публичный PR octocat/Hello-World, read-only, без токена</td></tr>
+        <tr><td>CI</td><td><b>зелёный</b></td><td>GitHub Actions windows-latest: Python и обе браузерные сборки</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Тестовые loopback-модели не выдаются за реальную LLM. Ключей
+      платных провайдеров, проверенной одноразовой VM и внешнего TLS-стенда в
+      окружении не было — эти пункты честно остаются открытыми.</p>
+  </section>
+
+  <section id="run" class="section">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Прямой запуск</p>
+        <h2>Windows · Python · Node</h2>
+        <p>Docker и VPS для локального запуска не нужны. Проверено на Python
+          3.14.11 и Node.js 26.15.1.</p>
+        <pre><code>python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.lock
+Push-Location web
+npm.cmd ci --no-audit --no-fund --ignore-scripts
+node node_modules/typescript/bin/tsc
+node node_modules/vite/bin/vite.js build
+Pop-Location
+.venv\Scripts\python -m uvicorn platform_app.api:create_app --factory --app-dir src --host 127.0.0.1 --port 8000</code></pre>
+        <p>Откройте <code>http://127.0.0.1:8000/</code>. Для публичного профиля,
+          PostgreSQL/Redis/Celery и доверенной конфигурации смотрите
+          <a href="https://github.com/idonyx/Nodrix/blob/main/config/README.md">config/README.md</a>,
+          <a href="https://github.com/idonyx/Nodrix/blob/main/deploy/README.md">deploy/README.md</a>
+          и <a href="https://github.com/idonyx/Nodrix/blob/main/README.md">README.md</a>.</p>
+      </div>
+      <div class="limits">
+        <h3>Публикация и ограничения</h3>
+        <p>Этот сайт — витрина проекта и исходного кода. Сам SaaS запускается
+          как FastAPI-приложение по инструкции; для его публичного хостинга
+          нужны домен, TLS-прокси, SMTP и резервное копирование.</p>
+        <ul>
+          <li>Реальная LLM-модель не подключалась: нет ключа/разрешённого endpoint.</li>
+          <li>Одноразовая VM не включена: нет гипервизора, образа и watchdog.</li>
+          <li>Внешний TLS-стенд, нагрузка и ежедневный backup-job не приняты.</li>
+          <li>CI прогоняется на GitHub Actions; артефакты доступны в репозитории.</li>
+        </ul>
+        <a href="https://github.com/idonyx/Nodrix/blob/main/HANDOFF.md">Полный чек-лист и блокеры →</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Nodrix · визуальная оркестрация AI-процессов</span>
+  <nav aria-label="Ссылки подвала">
+    <a href="https://github.com/idonyx/Nodrix">Исходный код</a>
+    <a href="privacy.html">Конфиденциальность</a>
+    <a href="https://github.com/idonyx/Nodrix/actions/workflows/ci.yml">CI</a>
+    <a href="https://github.com/idonyx/Nodrix/blob/main/docs/DEMO.md">Демосценарий</a>
+  </nav>
+</footer>
+</body>
+</html>

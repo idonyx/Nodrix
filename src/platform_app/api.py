@@ -248,8 +248,9 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
     app.state.queue = queue.get("kind", "local")
 
     def _public_page(route):
-        return route in ("/", "/app", "/app/", "/welcome", "/welcome/",
-                         "/robots.txt", "/sitemap.xml") or route.startswith(
+        return route in ("/", "/app", "/app/", "/welcome", "/welcome/", "/privacy", "/privacy/",
+                         "/robots.txt", "/sitemap.xml", "/favicon.svg",
+                         "/manifest.webmanifest") or route.startswith(
             ("/assets/", "/app/"))
 
     anonymous_auth = {
@@ -1002,6 +1003,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
             body = (
                 "User-agent: *\n"
                 "Allow: /welcome\n"
+                "Allow: /privacy\n"
                 "Allow: /assets/\n"
                 "Disallow: /app/\n"
                 "Disallow: /api/\n"
@@ -1017,6 +1019,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
                 '<?xml version="1.0" encoding="UTF-8"?>\n'
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                 f"  <url><loc>{origin}/welcome</loc><changefreq>weekly</changefreq></url>\n"
+                f"  <url><loc>{origin}/privacy</loc><changefreq>monthly</changefreq></url>\n"
                 "</urlset>\n"
             )
             return Response(body, media_type="application/xml")
@@ -1035,6 +1038,28 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         @app.get("/welcome/")
         def welcome():
             return FileResponse(web_dist / "index.html", headers={"Cache-Control": "public, max-age=60"})
+
+        @app.get("/privacy")
+        @app.get("/privacy/")
+        def privacy():
+            return FileResponse(web_dist / "index.html", headers={"Cache-Control": "public, max-age=60"})
+
+        @app.get("/favicon.svg")
+        def favicon():
+            target = web_dist / "favicon.svg"
+            if not target.is_file():
+                raise HTTPException(404, "Файл не найден")
+            return FileResponse(target, media_type="image/svg+xml",
+                                headers={"Cache-Control": "public, max-age=3600"})
+
+        @app.get("/manifest.webmanifest")
+        def manifest():
+            target = web_dist / "manifest.webmanifest"
+            if not target.is_file():
+                raise HTTPException(404, "Файл не найден")
+            return FileResponse(target,
+                                media_type="application/manifest+json",
+                                headers={"Cache-Control": "public, max-age=3600"})
 
     return app
 
