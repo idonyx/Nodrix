@@ -16,7 +16,7 @@ def fixture(name):
 
 
 def request(provider, execution="a"):
-    return dict(type="review", config={"provider": provider}, executionId=execution,
+    return dict(runId="run", type="review", config={"provider": provider}, executionId=execution,
                 inputs={"diff": fixture("input")}, deadline="2099-01-01T00:00:00Z")
 
 
@@ -25,6 +25,11 @@ reply = {"choices": [{"message": {"content": "OK"}}],
 
 
 class Review(unittest.TestCase):
+    workspace_id = "one"
+
+    def authorize(self, run, execution):
+        return run == "run" and execution in ("a", "b", "exec")
+
     def setUp(self):
         self.models = {"local": Model("http://127.0.0.1/v1/chat/completions", "test", 4, lambda _: 10)}
         self.lock = threading.Lock()
