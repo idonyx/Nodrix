@@ -1,6 +1,20 @@
+# EXT · M2 · локальный источник demo-pr
+
+Часть 05 готова к передаче. Ветка feature/connectors, первый пакет acb6c2d ещё не слит в main b262b27. База контрактов 0517d13. Сравнение git diff HEAD main -- contracts не выявило изменений. Общая приёмка M2 остаётся у 01.
+
+- 01 подключить connectors.demo.demo_pr_input(passed=False) для fix и demo_pr_input(passed=True) для ok как источник input запуска demo-pr. Каждый вызов читает отдельный объект из contracts/fixtures/demo-pr/{input,input-true}.json в локальной копии проекта. Нужен каталог фикстур. Только для явно выбранной имитации, без сети, токена и выполнения тестов проекта.
+- Результат {"diff":"- return 1\n+ return 2","passed":false} или тот же diff с true. Узел diff имеет тип input (01). Передать результат без обёртки. 03 обозначить имитацию в интерфейсе. Изменения V1, миграции и регистрация pr_diff не требуются.
+- Блокер сквозной проверки на main b262b27 — src/platform_app/examples.py планирует только hello, запуск demo-pr возвращает 503 по STATUS платформы. 01 нужны планировщик 02 и подключение исполнителей review/test 04/06. Реальное перекрытие, падение worker и отмену при повторе здесь не проверяли.
+- Новые файлы src/connectors/demo.py и tests/connectors/test_demo.py. PowerShell из корня worktree, Python 3.14.11
+
+    $env:PYTHONPATH='src'
+    python -m unittest discover -s tests/connectors -v
+
+5/5 OK, включая сравнение входов с выходом diff обоих финальных снимков V1, независимость повторных чтений и отказ при неверном типе passed. Это сверка фикстур, DAG не исполнялся. Следующий пакет EXT — M3b после согласования с 01.
+
 # EXT · первый пакет GitHub
 
-Готов к интеграции 01. База 0517d13, ветка feature/connectors. Итоговый SHA — git rev-parse feature/connectors.
+Готов к интеграции 01. База 0517d13, ветка feature/connectors. Коммит acb6c2d.
 Код src/connectors/github.py, синтетическое тело tests/connectors/pr.json, проверки tests/connectors/test_github.py. Зависимостей сверх стандартной библиотеки нет.
 
 ## Передача 01
