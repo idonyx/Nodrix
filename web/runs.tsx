@@ -243,6 +243,22 @@ function Report({ id }: { id: string }) {
     number: number;
     definition: Draft["definition"];
   }>();
+  const [freshness, check] = useState("Актуальность SHA не подтверждена");
+  useEffect(() => {
+    if (run?.result?.headSha && run.status === "succeeded")
+      api<{ stale: boolean | null; currentHeadSha?: string }>(
+        "/runs/" + id + "/report",
+      )
+        .then((data) => {
+          if (data.stale !== null)
+            check(
+              data.stale
+                ? "Отчёт устарел · текущий SHA " + data.currentHeadSha
+                : "SHA актуален",
+            );
+        })
+        .catch(() => check("Актуальность SHA не подтверждена"));
+  }, [id, run?.result?.headSha, run?.status]);
   const [cancelError, failed] = useState("");
   const [busy, wait] = useState(false);
   const terminal = (s: string) =>
@@ -291,6 +307,7 @@ function Report({ id }: { id: string }) {
           <div aria-live="polite">
             <strong>{label(run.status)}</strong>
             {typeof run.result?.text === "string" && <h2>{run.result.text}</h2>}
+            {run.result?.headSha && <p role="status">{freshness}</p>}
             {run.result && <Result data={run.result} />}
             {run.error?.code &&
               ["RUNNER_DENIED", "SANDBOX_UNAVAILABLE"].includes(
