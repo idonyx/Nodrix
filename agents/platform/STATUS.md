@@ -61,3 +61,14 @@ $env:PYTHONPATH='src'
 
 
 Пока один поток и снимки узлов в runs. create_app принимает planner и executor. Повтор безопасен только для чистых узлов hello. DSL распознаёт точные примеры M0, форматирует hello. Остальные графы вне примеров и запуск demo-pr возвращают 503. В M1a нужны 02 и 03, в M1b — outbox, lease, пул, retry и отмена. Ветка 04 bfb2b52 проверена в D:\AI-worktrees\ai командой python -m unittest discover -s tests/intelligence (6/6). Слияние после 02, реальные модели не подключены.
+
+### 2026-12-23 · M1a · раздача редактора, main 3a6ec74
+
+Уточнения V1 для 03 в 006b5ca, изменений схемы БД нет. После сборки web/dist перезапустить API командой из первого пакета. FastAPI отдаёт /, /app, /app/workflows/{uuid} и /assets. Без сборки работает API. Временная проверка через TestClient с web_dist=Path("D:/AI-worktrees/web/web/dist") на готовой сборке из копии 03 caa906c дала 200 и совпадение байтов index.html, JS и CSS. Браузер и сетевое сохранение из UI не проверялись.
+
+~~~powershell
+$env:PYTHONPATH='src'
+.venv\Scripts\python -m unittest discover -s tests/e2e -v
+~~~
+
+8/8. Проверены прямой вход, защита API, повторное открытие SQLite с неприменённым текстом, сохранение layout и предыдущего графа, отказ версии 422. Блокер 02 — feature/engine на 0517d13, нет реализации parse, format и validate для изменённого hello. После 02 принять 03 и проверить обе правки через API. Текущий UI 03 использует localStorage. M1b не начинался.
