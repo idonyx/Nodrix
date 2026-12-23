@@ -133,3 +133,40 @@ class ControllerTests(TestCase):
     def test_busy(self):
         with self.runner.slot:
             self.error("RUNNER_BUSY")
+
+    def test_patch_node_preflight(self):
+        import runner
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        patch_record = self.kw["patch"]
+        resolver = Mock(return_value=(self.kw["scope"], self.kw["snapshot"], patch_record))
+        ports = SimpleNamespace(resolve_patch=resolver)
+        refs = {k: self.req[k] for k in ("snapshotId", "patchId")}
+        req = dict(type="apply_patch_test", config={"profile": "vm"}, runId=uid(),
+                   executionId=self.req["executionId"], deadline=self.req["deadline"],
+                   inputs={"patch": refs})
+        result = runner.execute(req, ports)
+        resolver.assert_called_once_with(req["runId"], req["executionId"])
+        self.assertEqual(result["error"]["code"], "RUNNER_DENIED")
+        self.assertEqual(sha256(patch_record.diff).hexdigest(), patch_record.digest)
+        full = dict(refs, files=["x"], baseSha=patch_record.base_sha, diff=patch_record.diff.decode())
+        rich = dict(req, inputs={"patch": full})
+        self.assertEqual(runner.execute(rich, ports)["error"]["code"], "RUNNER_DENIED")
+        full["diff"] = "tampered"
+        self.assertEqual(runner.execute(rich, ports)["error"]["code"], "INVALID_INPUT")
+        resolver.return_value = (*resolver.return_value[:2], replace(patch_record, base_sha="b"*40))
+        self.assertEqual(runner.execute(req, ports)["error"]["code"], "INVALID_INPUT")
+        refs["patchId"] = uid()
+        self.assertEqual(runner.execute(req, ports)["error"]["code"], "RUNNER_DENIED")
+        refs["workspaceId"] = uid()
+        self.assertEqual(runner.execute(req, ports)["error"]["code"], "INVALID_INPUT")
+        self.assertEqual(resolver.call_count, 5)
+        del refs["workspaceId"]
+        for exc, code in [(KeyError, "RUNNER_DENIED"), (PermissionError, "RUNNER_DENIED"),
+                          (RuntimeError, "RUNNER_FAILED")]:
+            resolver.side_effect = exc("private")
+            reply = runner.execute(req, ports)
+            self.assertEqual(reply["error"]["code"], code)
+            self.assertNotIn("private", str(reply))
+        self.assertEqual(runner.execute(req, None)["error"]["code"], "RUNNER_DENIED")

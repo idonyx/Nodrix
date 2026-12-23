@@ -17,10 +17,10 @@ def validate_files(files):
         if type(path) is not str or len(path) > 240 or type(data) is not bytes:
             raise ValueError("Неверный файл снимка")
         for part in path.split("/"):
-            if (not re.fullmatch(r"[\w.-]+", part, re.ASCII) or part.endswith(".")
+            if (not re.fullmatch(r"[\w.-]+", part) or part.endswith(".")
                     or part.lower() == ".git" or ntpath.isreserved(part)):
                 raise ValueError("Недопустимый путь снимка")
-        key = path.lower()
+        key = path.casefold()
         if key in names:
             raise ValueError("Дублирующий путь снимка")
         names.add(key)
@@ -35,8 +35,8 @@ def validate_files(files):
 def _lines(data):
     if not data:
         return []
-    if not data.endswith(b"\n") or b"\0" in data or b"\r" in data or data.count(b"\n") > 50000:
-        raise ValueError("Нужен текст LF до 50000 строк с конечным переводом строки")
+    if b"\0" in data or b"\r" in data.replace(b"\r\n", b"") or data.count(b"\n") > 50000:
+        raise ValueError("Нужен текст LF или CRLF до 50000 строк")
     data.decode("utf8")
     return data.splitlines(keepends=True)
 
@@ -48,6 +48,8 @@ def apply_patch(files, diff, *, selected, revision, base_sha, digest):
         raise ValueError("Базовый SHA изменился")
     if type(diff) is not bytes or not 0 < len(diff) <= MIB or sha256(diff).hexdigest() != digest:
         raise ValueError("Проверьте SHA-256 патча и размер до 1 МиБ")
+    if not diff.endswith(b"\n"):
+        raise ValueError("Оборванный diff")
     lines = _lines(diff)
     result = files.copy()
     seen = set()
@@ -81,6 +83,9 @@ def apply_patch(files, diff, *, selected, revision, base_sha, digest):
                 if i == len(lines) or lines[i][:1] not in (b" ", b"+", b"-"):
                     raise ValueError("Неверный размер блока")
                 op, text = lines[i][:1], lines[i][1:]
+                if lines[i+1:i+2] == [b"\\ No newline at end of file\n"]:
+                    text = text[:-1]
+                    i += 1
                 if op != b"+":
                     if not count or cursor == len(source) or source[cursor] != text:
                         raise ValueError("Контекст патча не совпал")

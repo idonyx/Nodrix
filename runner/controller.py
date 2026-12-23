@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from threading import Event, Lock
 from time import monotonic, sleep
+from typing import Protocol
 from uuid import UUID, uuid4
 
 from . import _error
@@ -163,3 +164,52 @@ class DemoController:
                 raise Failure("CLEANUP_FAILED", "Ошибка удаления среды") from None
             if self.quarantined:
                 raise Failure("CLEANUP_FAILED", "Не подтверждено удаление среды")
+
+
+class PatchPorts(Protocol):
+    def resolve_patch(self, run_id: str, execution_id: str) -> tuple[Scope, Snapshot, Patch]:
+        """Resolve only a live authorized attempt. Raise PermissionError on denial."""
+        ...
+
+
+def patch_node(request, ports: PatchPorts):
+    """Staged adapter. The patch already belongs to propose_patch and survives denial."""
+    resolve = getattr(ports, "resolve_patch", None)
+    if resolve is None:
+        return _error("RUNNER_DENIED", "Изолированная среда недоступна")
+    inputs = request.get("inputs")
+    try:
+        if type(inputs) is not dict or len(inputs) != 1:
+            raise ValueError
+        refs = next(iter(inputs.values()))
+        if type(refs) is not dict or set(refs) not in ({"snapshotId", "patchId"},
+                {"snapshotId", "patchId", "baseSha", "files", "diff"}):
+            raise ValueError
+        for key in (request["runId"], request["executionId"], refs["snapshotId"], refs["patchId"]):
+            if type(key) is not str or str(UUID(key)) != key:
+                raise ValueError
+        deadline = datetime.fromisoformat(request["deadline"])
+        if deadline.utcoffset() != UTC.utcoffset(None):
+            raise ValueError
+        if datetime.now(UTC) >= deadline:
+            return _error("TIMEOUT", "Превышено время выполнения", True)
+        try:
+            scope, snapshot, patch = resolve(request["runId"], request["executionId"])
+        except (PermissionError, LookupError):
+            return _error("RUNNER_DENIED", "Недоступное задание")
+        except Exception:
+            return _error("RUNNER_FAILED", "Не удалось получить снимок")
+        job = dict(snapshotId=refs["snapshotId"], patchId=refs["patchId"], profile="vm",
+                   executionId=request["executionId"], deadline=request["deadline"])
+        versions = prepare(job, scope, snapshot, patch)
+        if "diff" in refs:
+            changed = [p for p, data in versions["before"].items() if versions["after"][p] != data]
+            if (refs["baseSha"] != snapshot.revision or refs["diff"] != patch.diff.decode()
+                    or type(refs["files"]) is not list or sorted(refs["files"]) != sorted(changed)):
+                raise ValueError
+    except PermissionError:
+        return _error("RUNNER_DENIED", "Недоступное задание")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return _error("INVALID_INPUT", "Проверьте ссылки, SHA, пути и контекст патча")
+    # No approved VM transport. Never accept a caller-provided execution function.
+    return _error("RUNNER_DENIED", "Изолированная среда недоступна")
