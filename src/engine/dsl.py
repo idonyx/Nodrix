@@ -1,8 +1,9 @@
 import json
 import math
 import re
+from collections import Counter
 
-from .graph import schema
+from .graph import schema, within_limits
 
 ID = r"[A-Za-z_][A-Za-z_0-9]*"
 TOKEN = re.compile(
@@ -109,9 +110,10 @@ class Line:
         elif t == "not":
             self.take()
             self.ops += 1
-            x = dict(op=t, arg=self.expr(40, depth + 1))
+            x = dict(op=t, arg=self.expr(40, depth))
         elif t in ("true", "false", "null") or t and t[0] in '"-0123456789':
             x = dict(literal=decoder.decode(t))
+            check_depth(x)
             self.take()
         else:
             parts = [self.name()]
@@ -132,7 +134,7 @@ class Line:
             if self.ops > 256:
                 self.fail("Слишком много операций", "DSL_LIMIT")
             op = self.take()
-            x = dict(left=x, op=op, right=self.expr(power + 1, depth + 1))
+            x = dict(left=x, op=op, right=self.expr(power + 1, depth))
         return x
 
 
@@ -191,6 +193,8 @@ def parse(source):
                     if branch:
                         p.take("(")
                         x = p.expr()
+                        if not within_limits(x):
+                            p.fail("Превышен предел условия", "DSL_LIMIT")
                         p.take(")")
                         conditions.append((references[-1], normalize(x)))
                     p.take("->")
@@ -252,6 +256,15 @@ def format(definition):
         if "when" in e:
             gates.setdefault(e["from"], {})[e["when"]] = e["to"]
     nodes = {n["id"]: n for n in definition["nodes"]}
+    counts = Counter(e["from"] for e in definition["edges"])
+    for key, targets in gates.items():
+        if (
+            key not in nodes
+            or nodes[key]["type"] != "branch"
+            or set(targets) != {True, False}
+            or counts[key] != 2
+        ):
+            raise ValueError("Невозможно напечатать неполную развилку")
     for n in definition["nodes"]:
         k = n["id"]
         cfg = {} if k in gates else n["config"]

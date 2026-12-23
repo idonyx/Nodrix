@@ -47,6 +47,10 @@ def plan(snapshot, now):
         or len(nodes) != len(snapshot["nodes"])
     ):
         return dict(result, terminal="failed")
+    if any(n["status"] == "running" for n in nodes.values()):
+        recovered = transition(snapshot, now)
+        if recovered is not snapshot:
+            return plan(recovered, now)
     incoming = {k: [] for k in nodes}
     for e in graph["edges"]:
         incoming[e["to"]].append(e)
@@ -140,11 +144,11 @@ def transition(snapshot, now, event=None):
         if end or node["status"] != "running":
             continue
         spec = specs[key]
+        safe = node.get(
+            "idempotent",
+            spec["type"] in {"input", "note", "report", "branch", "review", "test"},
+        )
         if expired(node, spec, now):
-            safe = node.get(
-                "idempotent",
-                spec["type"] in {"input", "note", "report", "branch", "review", "test"},
-            )
             error = dict(
                 code="TIMEOUT" if safe else "UNKNOWN_OUTCOME",
                 message="Истёк срок попытки",
@@ -158,6 +162,12 @@ def transition(snapshot, now, event=None):
             continue
         changed = True
         if error:
+            if not safe and error["retryable"]:
+                error = dict(
+                    code="UNKNOWN_OUTCOME",
+                    message="Требуется ручная сверка",
+                    retryable=False,
+                )
             node.update(failure(node, spec, error, now))
             if node["status"] == "failed":
                 end = "failed"
