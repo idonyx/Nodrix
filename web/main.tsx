@@ -1,3 +1,4 @@
+import { Parameters, defaults } from "./parameters";
 import { Section } from "./sections";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -34,6 +35,13 @@ const icons = {
   branch: "◇",
   test: "✓",
   review: "≡",
+  llm: "М",
+  tool: "⚙",
+  retrieve: "⌕",
+  pr_diff: "±",
+  world_action: "◎",
+  propose_patch: "+",
+  apply_patch_test: "✓",
 };
 const position = (i: number) => ({ x: 48, y: 44 + i * 156 });
 const initial = location.pathname.match(
@@ -297,14 +305,22 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
       branch: "gate",
       test: "tests",
       review: "review",
+      llm: "model",
+      retrieve: "search",
+      tool: "call",
+      world_action: "world",
+      pr_diff: "changes",
+      propose_patch: "patch",
+      apply_patch_test: "verify",
     }[type];
     let key = base;
     for (let i = 2; g.nodes.some((n) => n.id === key); i++) key = base + i;
-    const step = {
+    const step: Step = {
       id: key,
       type,
-      config:
-        type === "branch"
+      config: Object.hasOwn(defaults, type)
+        ? defaults[type as keyof typeof defaults]
+        : type === "branch"
           ? { path: "tests.passed", op: "eq", value: true }
           : type === "test"
             ? { profile: "demo" }
@@ -665,6 +681,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
             <h1>
               {types[node.type]} · {selected}
             </h1>
+            <Parameters node={node} update={update} />
             {node.type === "note" && (
               <label>
                 Текст
@@ -875,6 +892,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
         {panel === "run" && (
           <Launch
             publish={publish}
+            graph={g}
             pr={g.nodes.some((n) => n.type === "review")}
           />
         )}

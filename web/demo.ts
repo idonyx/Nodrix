@@ -10,6 +10,13 @@ export const types = {
   branch: "Условие",
   test: "Тесты",
   review: "Ревью",
+  llm: "Модель",
+  retrieve: "Поиск знаний",
+  tool: "Инструмент",
+  world_action: "Мир",
+  pr_diff: "Изменения PR",
+  propose_patch: "Создать патч",
+  apply_patch_test: "Проверить патч",
 };
 export type Kind = keyof typeof types;
 export type Step = {
@@ -23,6 +30,15 @@ export type Step = {
     expr?: unknown;
     profile?: string;
     provider?: string;
+    seed?: number;
+    limit?: number;
+    name?: string;
+    arguments?: { query?: string };
+    tools?: string[];
+    query?: string;
+    baseSha?: string;
+    task?: string;
+    files?: string[];
   };
   timeoutSec?: number;
   retry?: { maxAttempts?: number; baseSec?: number };

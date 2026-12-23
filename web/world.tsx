@@ -11,11 +11,11 @@ const words: Record<string, string> = {
   place: "доставка",
   wait: "ожидание",
 };
-export function World() {
+export function World({ record }: { record?: (typeof episodes)[number] } = {}) {
   const [index, choose] = useState(0),
     [step, seek] = useState(0),
     [playing, play] = useState(false);
-  const episode = episodes[index],
+  const episode = record ?? episodes[index],
     { initial, actions, rules, result } = episode;
   const positions = initial.positions.slice(),
     resources = new Set(initial.resources.map(String)),
@@ -44,23 +44,25 @@ export function World() {
         Два агента доставляют три ресурса на базу. Повтор записанного эпизода
         без вызовов моделей.
       </p>
-      <label>
-        Эпизод
-        <select
-          value={index}
-          onChange={(e) => {
-            choose(+e.target.value);
-            play(false);
-            seek(0);
-          }}
-        >
-          {episodes.map((a, i) => (
-            <option key={i} value={i}>
-              Seed {a.seed} · лимит {a.rules.limit}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!record && (
+        <label>
+          Эпизод
+          <select
+            value={index}
+            onChange={(e) => {
+              choose(+e.target.value);
+              play(false);
+              seek(0);
+            }}
+          >
+            {episodes.map((a, i) => (
+              <option key={i} value={i}>
+                Seed {a.seed} · лимит {a.rules.limit}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="board" aria-hidden>
         {Array.from({ length: 144 }, (_, i) => {
           const cell = String([i % 12, Math.floor(i / 12)]),

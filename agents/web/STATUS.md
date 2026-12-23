@@ -1,6 +1,6 @@
-# Возобновление · 2026-12-23 17:10:56
-feature/web · код c62cc60. Рабочие файлы до фиксации —  M web/api.ts,  M web/demo.ts,  M web/editor.spec.ts,  M web/index.html,  M web/main.tsx,  M web/runs.tsx,  M web/screens/1440-dsl.png,  M web/screens/1440-editor.png,  M web/screens/1440-empty.png,  M web/screens/1440-report.png,  M web/screens/360-dsl.png,  M web/screens/360-editor.png,  M web/screens/360-empty.png,  M web/screens/360-report.png,  M web/style.css, ?? web/episodes.json, ?? web/navigation.tsx, ?? web/results.tsx, ?? web/screens/1440-world.png, ?? web/screens/360-world.png, ?? web/sections.spec.ts, ?? web/sections.tsx, ?? web/world.tsx
-Сборка и 12/12 Edge OK на API 39a5999. Два размера, редактирование DSL, запуск, отмена, обе ветки, документы, мир. Проверить последние маршруты main. Ограничения — VM, SaaS, мир по записям.
+# Возобновление · 2026-12-23 17:12:47
+feature/web · код fbef790. Рабочие файлы до фиксации —  M web/demo.ts,  M web/main.tsx,  M web/runs.tsx,  M web/screens/1440-editor.png,  M web/screens/1440-empty.png,  M web/screens/1440-report.png,  M web/screens/360-report.png,  M web/sections.spec.ts,  M web/world.tsx, ?? web/parameters.tsx
+13/13 Edge, включая серверный мир seed 123, сборка OK. Проверить последние изменения main, SaaS и VM пока отсутствуют.
 Далее из web — npm.cmd run build и npm.cmd test с API main. Сверить git status -sb и git diff.
 <!-- resume-end -->
 

@@ -38,13 +38,11 @@ for (const width of [360, 1440])
   });
 test("Индекс и удаление", async ({ page }) => {
   await page.goto("/app#/app/knowledge");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "notes.md",
-      mimeType: "text/markdown",
-      buffer: Buffer.from("Nodrix"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "notes.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("Nodrix"),
+  });
   await page.getByText("Загрузить").click();
   await expect(page.getByText("Документ обработан")).toBeVisible();
   await page.getByLabel("Поиск по документам").fill("Nodrix");
@@ -82,4 +80,18 @@ test("Отмена", async ({ page }) => {
   await page.getByText("Начать").click();
   await page.getByText("Остановить").click();
   await expect(page.getByText("Отменено", { exact: true })).toBeVisible();
+});
+test("Мир сервера", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("DSL", { exact: true }).click();
+  await page
+    .getByLabel("Исходник DSL")
+    .fill(
+      'node start input {}\nnode sim world_action {"seed":123,"limit":6}\nnode end report {}\nstart -> sim\nsim -> end',
+    );
+  await page.getByText("Применить", { exact: true }).click();
+  await page.getByRole("button", { name: "Запустить" }).click();
+  await page.getByText("Начать").click();
+  await page.getByLabel("Ход", { exact: true }).press("End", { timeout: 8000 });
+  await expect(page.getByText(/Лимит исчерпан/)).toBeVisible();
 });
