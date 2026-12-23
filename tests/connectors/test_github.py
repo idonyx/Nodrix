@@ -78,3 +78,28 @@ class GitHubTest(unittest.TestCase):
         response.status = 302
         with self.assertRaises(OSError):
             self.github.diff(new, "", max_bytes=100)
+
+    def test_concurrent_redelivery_and_rollback(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Lock
+
+        body = json.dumps(self.event).encode()
+        self.headers["X-Hub-Signature-256"] = "sha256=" + hmac.digest(
+            self.secret, body, "sha256").hex()
+        lock = Lock()
+
+        def register(installation, delivery):
+            with lock:
+                return self.register(installation, delivery)
+
+        def fail(*args):
+            raise OSError("transaction aborted")
+
+        with self.assertRaises(OSError):
+            self.github.webhook(body, self.headers, self.secret, fail)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            codes = list(pool.map(lambda _: self.github.webhook(
+                body, self.headers, self.secret, register), range(12)))
+        self.assertEqual(codes.count(202), 1)
+        self.assertEqual(codes.count(200), 11)
+        self.assertEqual(len(self.runs), 1)
