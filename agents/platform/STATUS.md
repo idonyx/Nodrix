@@ -1,3 +1,6 @@
+### Возобновление · 2026-12-23 17:15 · main · eb2bf95
+Слита web b68650e. 004, проверки ролей и восстановление SQLite готовы к .venv/Scripts/python -m unittest discover -s tests/e2e. Ранее Edge 13/13, patch 1/1. Публичный SaaS не проверен. Рабочие изменения перед записью [ M src/platform_app/api.py, ?? migrations/versions/004_audit.py, ?? src/platform_app/backup.py, ?? tests/e2e/test_access.py].
+
 ### Возобновление · 2026-12-23 17:14 · main · b660cd0
 Edge 13/13, включая серверный мир. Патч 1/1 на подменённой модели, скачивание после отказа VM. Далее тесты прав и резервного копирования через .venv/Scripts/python -m unittest discover -s tests/e2e. Внешнего стенда нет. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M src/platform_app/ports.py,  M tests/e2e/test_integration.py].
 

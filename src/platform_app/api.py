@@ -71,7 +71,7 @@ def check(graph):
 
 
 def create_app(path=None, *, planner=examples.plan, executor=examples.execute, worker=True,
-               web_dist=ROOT / "web" / "dist", models=None, github=None, snapshots=None):
+               web_dist=ROOT / "web" / "dist", models=None, github=None, snapshots=None, accounts=None):
     path = path or Path(os.environ["LOCALAPPDATA"]) / "AIWorkflow" / "local.sqlite3"
     engine, workspace = initialize(path)
     token = secrets.token_urlsafe()
@@ -106,9 +106,32 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         )
         if route == "/api/v1/hooks/github":
             public = True
-        if not public and request.cookies.get("session") != token:
+        actor, role = "local", "owner"
+        if accounts is not None and (not public or route == "/api/v1/session"):
+            auth = request.headers.get("authorization", "")
+            account = accounts.get(auth[7:]) if auth.startswith("Bearer ") and len(auth) >= 39 else None
+            if not account or account[0] != workspace or account[2] not in ("owner","editor","viewer"):
+                return error(401, "Нет доступа к пространству")
+            _, actor, role = account
+        elif not public and request.cookies.get("session") != token:
             return error(401, "Требуется сессия")
-        return await call_next(request)
+        request.state.role = role
+        mutation = request.method not in ("GET", "HEAD", "OPTIONS")
+        if mutation and role == "viewer":
+            return error(403, "Только чтение")
+        if mutation:
+            length = request.headers.get("content-length", "")
+            if not length.isascii() or not length.isdecimal() or len(length) > 10:
+                return error(411, "Требуется Content-Length")
+            if int(length) > 4 * 1024**2:
+                return error(413, "Запрос превышает 4 МиБ")
+        response = await call_next(request)
+        if mutation:
+            template = getattr(request.scope.get("route"), "path", "unknown")
+            with write(engine) as sql:
+                sql("INSERT INTO audit(workspace,actor,method,route,status) VALUES (?,?,?,?,?)",
+                    (workspace, actor, request.method, template, response.status_code))
+        return response
 
     @app.exception_handler(HTTPError)
     async def http_error(request, exc):
@@ -123,13 +146,23 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         return error(503, "Доступны только примеры M0")
 
     @app.get("/api/v1/session")
-    def session(response: Response):
-        response.set_cookie("session", token, httponly=True, samesite="strict")
+    def session(request: Request, response: Response):
+        if accounts is None:
+            response.set_cookie("session", token, httponly=True, samesite="strict")
         response.headers["Cache-Control"] = "no-store"
-        return dict(workspaceId=workspace)
+        return dict(workspaceId=workspace, role=request.state.role)
 
     api = APIRouter(prefix=f"/api/v1/workspaces/{workspace}")
     routes(api, ports)
+
+    @api.get("/audit")
+    def audit(request: Request):
+        if request.state.role != "owner":
+            raise HTTPException(403, "Только владелец")
+        with engine.connect() as db:
+            rows = db.exec_driver_sql("SELECT * FROM audit WHERE workspace=? ORDER BY id DESC LIMIT 25",
+                                      (workspace,))
+            return dict(items=[dict(row) for row in rows.mappings()])
 
     def fetch(sql, table, key):
         column = "draft" if table == "workflows" else "snapshot"
