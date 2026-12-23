@@ -10,6 +10,44 @@ from platform_app.examples import fixture
 
 
 class EditorTests(unittest.TestCase):
+    def test_reopen_edits_preserves_published_version(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "test.db"
+            hello = fixture("hello/draft")
+            fields = ("name", "definition", "layout", "source", "sourceDirty")
+            data = {key: hello[key] for key in fields}
+            with TestClient(create_app(path, worker=False), base_url="http://127.0.0.1") as client:
+                workspace = client.get("/api/v1/session").json()["workspaceId"]
+                base = f"/api/v1/workspaces/{workspace}"
+                draft = client.post(base + "/workflows", json=data).json()
+                url = base + "/workflows/" + draft["id"]
+                revision = {"revision": draft["revision"]}
+                version = client.post(url + "/versions", json=revision).json()
+                history = base + "/versions/" + version["versionId"]
+                original = client.get(history).json()
+                self.assertEqual(original["definition"], hello["definition"])
+                self.assertEqual(original["layout"], hello["layout"])
+
+                moved = dict(data, **revision, layout={"message": {"x": 120, "y": -20}})
+                saved = client.put(url, json=moved).json()
+                self.assertEqual(client.put(url, json=dict(data, **revision)).status_code, 409)
+                self.assertEqual(client.post(url + "/versions", json=revision).status_code, 409)
+
+            with TestClient(create_app(path, worker=False), base_url="http://127.0.0.1") as client:
+                client.get("/api/v1/session")
+                self.assertEqual(client.get(url).json(), saved)
+                self.assertEqual(saved["layout"], moved["layout"])
+                # The editor supplies both representations. DSL conversion is tested separately.
+                moved["revision"] = saved["revision"]
+                moved["source"] = moved["source"].replace("Привет, мир!", "Привет, Марк!")
+                moved["definition"]["nodes"][1]["config"]["text"] = "Привет, Марк!"
+                self.assertEqual(client.put(url, json=moved).status_code, 200)
+                current = client.get(url).json()
+                for key in fields:
+                    self.assertEqual(current[key], moved[key])
+                self.assertEqual(current["latestVersionId"], version["versionId"])
+                self.assertEqual(client.get(history).json(), original)
+
     def test_direct_link_and_session_boundary(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
