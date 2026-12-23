@@ -223,7 +223,11 @@
                   "branch",
                   "llm",
                   "retrieve",
-                  "tool"
+                  "tool",
+                  "pr_diff",
+                  "world_action",
+                  "apply_patch_test",
+                  "propose_patch"
                 ]
               },
               "config": {},
@@ -346,6 +350,46 @@
                   },
                   "config": {
                     "$ref": "#/$defs/toolConfig"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "pr_diff"
+                  },
+                  "config": {
+                    "$ref": "#/$defs/pr_diffConfig"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "world_action"
+                  },
+                  "config": {
+                    "$ref": "#/$defs/world_actionConfig"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "apply_patch_test"
+                  },
+                  "config": {
+                    "$ref": "#/$defs/apply_patch_testConfig"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "propose_patch"
+                  },
+                  "config": {
+                    "$ref": "#/$defs/propose_patchConfig"
                   }
                 }
               }
@@ -854,7 +898,8 @@
               "search_knowledge",
               "read_diff"
             ]
-          }
+          },
+          "minItems": 1
         }
       },
       "required": [
@@ -926,6 +971,77 @@
           "additionalProperties": false
         }
       ]
+    },
+    "pr_diffConfig": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "world_actionConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 100
+        }
+      }
+    },
+    "apply_patch_testConfig": {
+      "type": "object",
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "const": "vm"
+        }
+      }
+    },
+    "propose_patchConfig": {
+      "type": "object",
+      "required": [
+        "provider",
+        "baseSha",
+        "task",
+        "files"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "local",
+            "openai"
+          ]
+        },
+        "baseSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
     }
   },
   "$ref": "#/$defs/definition"

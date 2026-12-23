@@ -1,3 +1,4 @@
+import connectors
 import engine
 import intelligence
 import runner
@@ -41,7 +42,9 @@ def execute(request, ports):
                 del output["sources"]
         case "branch":
             return engine.execute(request, ports)
-        case "test":
+        case "world_action" | "pr_diff":
+            return connectors.execute(request, ports)
+        case "test" | "apply_patch_test":
             return runner.execute(request, ports)
         case _:
             return intelligence.execute(request, ports)

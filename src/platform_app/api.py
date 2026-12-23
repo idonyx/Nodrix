@@ -142,7 +142,17 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
 
     @api.post("/dsl/parse")
     def parse(body: Source):
-        return dag.parse(body.source)
+        result = dag.parse(body.source)
+        if result["definition"]:
+            for issue in dag.validate(result["definition"])["issues"]:
+                if issue["code"] == "CYCLE":
+                    lines = body.source.splitlines()
+                    line = next((i for i in range(len(lines), 0, -1)
+                                 if "->" in lines[i-1] and issue["nodeId"] in lines[i-1]), 1)
+                    return dict(definition=None, issues=[dict(
+                        code="DSL_CYCLE", message="Цикл в связях: " + issue["message"],
+                        path="source", line=line, column=1, endLine=line, endColumn=len(lines[line-1])+1)])
+        return result
 
     @api.post("/dsl/format")
     def format_dsl(body: Graph):

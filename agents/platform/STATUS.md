@@ -1,3 +1,12 @@
+### Возобновление · 2026-12-23 17:10 · main · 33bd8e7
+Edge 6/6 на 5197, e2e 13/13. Миграция 003 в работе. Далее подключить PR и патчи, проверить .venv/Scripts/python -m unittest discover -s tests/e2e. Внешние модели и VM отсутствуют. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py, ?? migrations/versions/003_bindings.py, ?? playwright.local.mjs].
+
+### Возобновление · 2026-12-23 17:09 · main · 33bd8e7
+Сборка прошла. Порт 5188 занят отдельным сервером. Проверка с изолированной копией dist на 5197 через node web/node_modules/@playwright/test/cli.js test -c playwright.local.mjs. Дальше привязки PR и патчей. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py, ?? playwright.local.mjs].
+
+### Возобновление · 2026-12-23 17:09 · main · 6e2d516
+13/13 e2e включая барьер demo-pr, отмену и рестарт. Edge 5/6. Добавлена диагностика цикла и схемы M3–M4. Следом node node_modules/@playwright/test/cli.js test из web и проверка Ports для снимков. VM не подключена. Рабочие изменения перед записью [ M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py].
+
 ### Возобновление · 2026-12-23 17:08 · main · 4071729
 Сборка прошла, Edge 5/6 ожидает старый текст цикла. Добавлены тесты параллельности, отмены и позднего ответа. Далее .venv/Scripts/python -m unittest discover -s tests/e2e. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py,  M src/platform_app/ports.py, ?? tests/e2e/test_integration.py].
 
