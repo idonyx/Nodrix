@@ -51,3 +51,9 @@ class Snapshot(TestCase):
                      change("fixed\n", "bad\n", "tests/check"), b"x"*(MIB+1)]:
             with self.assertRaises(ValueError):
                 self.apply(diff)
+
+    def test_patch_without_final_newline(self):
+        self.files["src/x.py"] = b"a\r\nb"
+        diff = (b"--- a/src/x.py\n+++ b/src/x.py\n@@ -1,2 +1,2 @@\n a\r\n"
+                b"-b\n\\ No newline at end of file\n+c\n\\ No newline at end of file\n")
+        self.assertEqual(self.apply(diff)["src/x.py"], b"a\r\nc")

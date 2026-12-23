@@ -182,9 +182,10 @@ def patch_node(request, ports: PatchPorts):
         if type(inputs) is not dict or len(inputs) != 1:
             raise ValueError
         refs = next(iter(inputs.values()))
-        if type(refs) is not dict or set(refs) != {"snapshotId", "patchId"}:
+        if type(refs) is not dict or set(refs) not in ({"snapshotId", "patchId"},
+                {"snapshotId", "patchId", "baseSha", "files", "diff"}):
             raise ValueError
-        for key in (request["runId"], request["executionId"], *refs.values()):
+        for key in (request["runId"], request["executionId"], refs["snapshotId"], refs["patchId"]):
             if type(key) is not str or str(UUID(key)) != key:
                 raise ValueError
         deadline = datetime.fromisoformat(request["deadline"])
@@ -198,8 +199,14 @@ def patch_node(request, ports: PatchPorts):
             return _error("RUNNER_DENIED", "Недоступное задание")
         except Exception:
             return _error("RUNNER_FAILED", "Не удалось получить снимок")
-        job = dict(refs, profile="vm", executionId=request["executionId"], deadline=request["deadline"])
-        prepare(job, scope, snapshot, patch)
+        job = dict(snapshotId=refs["snapshotId"], patchId=refs["patchId"], profile="vm",
+                   executionId=request["executionId"], deadline=request["deadline"])
+        versions = prepare(job, scope, snapshot, patch)
+        if "diff" in refs:
+            changed = [p for p, data in versions["before"].items() if versions["after"][p] != data]
+            if (refs["baseSha"] != snapshot.revision or refs["diff"] != patch.diff.decode()
+                    or type(refs["files"]) is not list or sorted(refs["files"]) != sorted(changed)):
+                raise ValueError
     except PermissionError:
         return _error("RUNNER_DENIED", "Недоступное задание")
     except (ValueError, KeyError, TypeError, AttributeError):
