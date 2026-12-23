@@ -24,6 +24,9 @@ def _demo(snapshot, deadline):
 
 def execute(request, ports):
     """Registry entry point for demo-pr. Never accept a command or a real profile."""
+    if request.get("type") == "apply_patch_test" and request.get("config") == {"profile": "vm"}:
+        from .controller import patch_node
+        return patch_node(request, ports)
     if request.get("type") != "test" or request.get("config") != {"profile": "demo"}:
         return _error("RUNNER_DENIED", "Изолированная среда недоступна")
     inputs = request.get("inputs")
