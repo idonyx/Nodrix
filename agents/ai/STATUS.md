@@ -1,3 +1,17 @@
+# Возобновление · 2026-12-23 17:08 · feature/ai · код 0b7a8d6
+
+Перед записью STATUS — .
+До записи дерево чистое. M1–M5, доступная часть 04 завершена. 49ec819 — инструменты и бюджет, e0d80b2 — PR и патчи, 0b7a8d6 — изоляция. python -m unittest discover -s tests/intelligence -v — 22/22. git diff --check без ошибок.
+Проверены имитации двух провайдеров, конкуренция, неизвестный расход, инъекция в diff, отзыв доступа, удаление и источники, реальный формат analyze от 05 и git apply --check без применения. Модели, SQLite через Ports, VM и публичный стенд не проверены. Платных вызовов нет.
+Блокер 01 на main 4071729 — src/platform_app/ports.py вызывает Knowledge() без обязательного workspace_id. Далее git show main:src/platform_app/ports.py и повторить профильную команду после подключения.
+
+## Передача 01 · актуальные дополнения к V1
+Для всех узлов кроме demo нужны ports.workspace_id, Knowledge(workspace_id), authorize(runId,executionId) с проверкой активной попытки и принадлежности. Реестр models выдавать в границах пространства. Для внешней передачи требуется явное allow_external=True и HTTPS. Нужен проверенный input_bound(messages), а с инструментами tools_bound(messages,tools). Фактический расход списывает только settle. Для пяти последовательных действий разрешить call_index 0..5 вместо 0..4, включая заключительный ответ. Неизвестный расход удерживать до сверки.
+Схемы для регистрации — прежние примеры ниже плюс llm {provider:local,query:порт?,tools:[search_knowledge,read_diff]} → {summary,sources}. tools — непустой уникальный поднабор. До пяти вызовов на узел. Без tools работает прямой поиск. Поля сверх примеров запрещены.
+review принимает результат connectors.review.analyze после verify_pr(executionId,parent) у 01 с проверкой репозитория, SHA и содержимого. Выход mode=llm, repoId и number при наличии, baseSha, headSha, partial, omitted, summary, sources, findings[{file,line,message,reason}]. Свежесть перед показом сверяет 05.
+propose_patch {provider:local,task:исправить,files:[file.py],baseSha:40 hex} → {snapshotId,patchId,baseSha,files,diff} и артефакт patch. Нужны snapshot(executionId,paths) → {workspaceId,snapshotId,baseSha,files:{file.py:текст}} только из разрешённых обычных файлов без ссылок, save_patch(executionId,snapshotId,baseSha,bytes) → UUID либо отказ при смене SHA. Только правки существующих файлов до 1 МиБ. Миграция 01 — связать артефакт с разрешённым снимком, SHA, пространством и попыткой. Перед запуском повторно проверить SHA. Реальное исполнение у 06.
+
+
 # Возобновление · 2026-12-23 17:07 · feature/ai · код e0d80b2
 
 Перед записью STATUS —  M src/intelligence/__init__.py,  M tests/intelligence/test_flow.py.
