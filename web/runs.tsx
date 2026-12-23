@@ -1,3 +1,5 @@
+import { World } from "./world";
+import type episodes from "./episodes.json";
 import { Shell, link, runQuery } from "./navigation";
 import {
   Costs,
@@ -113,15 +115,24 @@ export function Workflows() {
 
 export function Launch({
   publish,
+  graph,
   pr,
   versionId,
 }: {
+  graph?: Draft["definition"];
   pr?: boolean;
   publish?: () => Promise<string>;
   versionId?: string;
 }) {
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
+  const providers = Array.from(
+    new Set(
+      graph?.nodes
+        .map((n) => n.config.provider)
+        .filter((p) => p && p !== "demo"),
+    ),
+  );
   const intent = useRef<{ body: string; key: string; version: string } | null>(
     null,
   );
@@ -143,6 +154,18 @@ export function Launch({
         wait(true);
         warn("");
         try {
+          if (providers.length) {
+            const connections = await api<{
+              items: { provider: string; available: boolean }[];
+            }>("/connections");
+            for (const provider of providers)
+              if (
+                !connections.items.some(
+                  (i) => i.available && i.provider === provider,
+                )
+              )
+                throw new HttpError(503, "Недоступно подключение " + provider);
+          }
           const tokenLimit = Number(data.get("budget"));
           const body = JSON.stringify({ input, tokenLimit });
           if (intent.current?.body !== body)
@@ -165,6 +188,13 @@ export function Launch({
       }}
     >
       <h1>Запуск</h1>
+      {providers.length > 0 && (
+        <label>
+          Получатели данных · {providers.join(", ")}
+          <input type="checkbox" required />
+          Разрешаю передачу входа и результатов шагов указанным моделям
+        </label>
+      )}
       <p>
         Локальная платформа · доступность шагов проверит сервер. Вход
         сохраняется в истории.
@@ -282,6 +312,13 @@ function Report({ id }: { id: string }) {
             </summary>
             <pre>{safeJSON(version?.definition)}</pre>
           </details>
+          {version?.definition.nodes
+            .filter((n) => n.type === "world_action")
+            .map((n) => {
+              const record = run.nodes.find((s) => s.nodeId === n.id)
+                ?.output as (typeof episodes)[number] | undefined;
+              return record?.actions && <World key={n.id} record={record} />;
+            })}
           <Costs usage={run.usage} />
           {run.artifacts?.map((a) => (
             <FileButton
@@ -352,7 +389,9 @@ function Report({ id }: { id: string }) {
           ) : (
             <details>
               <summary>Запустить снова по этой версии</summary>
-              <Launch versionId={run.versionId} />
+              {version && (
+                <Launch graph={version.definition} versionId={run.versionId} />
+              )}
             </details>
           )}
           {cancelError && <p role="alert">{cancelError}</p>}
