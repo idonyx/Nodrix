@@ -13,7 +13,8 @@ def terms(text):
 
 
 class Knowledge:
-    def __init__(self):
+    def __init__(self, workspace_id):
+        self.workspace_id = workspace_id
         self._documents = {}
         self._lock = RLock()
 

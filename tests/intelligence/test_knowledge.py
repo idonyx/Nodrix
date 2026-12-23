@@ -7,14 +7,19 @@ from src.intelligence.knowledge import Knowledge
 
 
 class KnowledgeTests(unittest.TestCase):
+    workspace_id = "one"
+
+    def authorize(self, run, execution):
+        return run == "run" and execution in ("a", "b", "exec")
+
     def setUp(self):
-        self.knowledge = Knowledge()
+        self.knowledge = Knowledge("one")
         self.models = {"local": Model("http://127.0.0.1/v1/chat/completions", "test", 20, lambda _: 500)}
         self.reserve = Mock(return_value="reservation")
         self.settle = Mock()
 
     def run_node(self, kind, config, inputs=None):
-        return execute(dict(type=kind, config=config, inputs=inputs or {},
+        return execute(dict(runId="run", type=kind, config=config, inputs=inputs or {},
                             executionId="exec", deadline="2099-01-01T00:00:00Z"), self)
 
     @patch("src.intelligence.post")
@@ -42,7 +47,7 @@ class KnowledgeTests(unittest.TestCase):
         self.knowledge.index("a", "file.txt", raw)
         self.assertEqual(self.knowledge.index("b", "copy.md", b"old\n\nvalue"), "a")
         self.assertEqual(len(self.knowledge.search("old")), 1)
-        other = Knowledge()
+        other = Knowledge("two")
         other.index("a", "private.txt", b"secret")
         self.assertEqual(self.knowledge.search("secret"), [])
         self.knowledge.index("a", "file.txt", b"hit\n\n" * 7 + b"hit best")
@@ -70,8 +75,8 @@ class KnowledgeTests(unittest.TestCase):
         self.reserve.assert_not_called()
 
     def test_missing_ports(self):
-        req = dict(type="retrieve", config={"query": "hello"}, inputs={})
-        self.assertEqual(execute(req, None)["error"]["code"], "knowledge_unavailable")
+        req = dict(runId="run", executionId="exec", type="retrieve", config={"query": "hello"}, inputs={})
+        self.assertEqual(execute(req, None)["error"]["code"], "access_denied")
         self.knowledge.index("a", "a.txt", b"hello")
         self.settle = None
         req.update(type="llm", deadline="2099-01-01T00:00:00Z")
