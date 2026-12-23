@@ -86,3 +86,16 @@ $env:PYTHONPATH='src'
 2/2 и 2/2. Круг hello, диагностика duplicate/reference и цикл проверены на фикстурах. После открытия SQLite сохранились неприменённый DSL, граф и координаты. Отдельно TestClient с web_dist из D:/AI-worktrees/web/web/dist отдал HTML прямой ссылки hello и оба ресурса JS/CSS с 200. Браузерную интеграцию не проверяли.
 
 Блокер 02 — feature/engine на 0517d13. В hello/source.json заменить «Привет, мир!» на «Привет, Марк!» и отправить объект в POST /dsl/parse с сессией в текущем пространстве. Получено 503. Требуются parse, format и validate из 02. Затем подключить 03 (caa906c пока использует localStorage), проверить сохранение и повторное открытие после правок в DSL и на холсте. M1a открыт, перехода к M1b нет.
+
+### M1a · передача 01 после 8cb0f21 (main)
+
+Контракт 006b5ca без изменений. Из корня main:
+
+~~~powershell
+$env:PYTHONPATH='src'
+.venv\Scripts\python -m unittest discover -s tests/e2e -p test_editor.py
+~~~
+
+3/3. TestClient с временной SQLite. Координаты message пережили повторное открытие, устаревшие PUT и POST versions получили 409. После записи согласованной пары source и definition с «Привет, Марк!» GET вернул правки, исходная версия осталась прежней. Обе формы переданы тестом вручную. Полного прогона и браузерной приёмки не было.
+
+Блокер 02 — feature/engine 0517d13. Отдельно воспроизведено с локальной сессией в текущем workspace. Заменить ! на !! в hello/source и вызвать POST /dsl/parse. В hello/definition заменить message.config.text на Edited, вызвать POST /dsl/format, создать с этим графом черновик и вызвать POST /workflows/{id}/validate и /versions с текущей revision для публикации. Все четыре операции кроме создания черновика дают 503. Нужен коммит 02 с parse, format и validate для подключения вместо examples в API. Затем принять сетевой редактор 03 (feature/web caa906c, локальные файлы вне коммита не интегрировались) и пройти оба направления правок в браузере. M1a открыт.
