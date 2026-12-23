@@ -47,7 +47,9 @@ class Demo(unittest.TestCase):
 
         class Inputs(dict):
             def values(self):
-                barrier.wait()
+                if not getattr(self, 'entered', False):
+                    self.entered = True
+                    barrier.wait()
                 return super().values()
 
         nodes = fixture("demo-pr/definition.json")["nodes"]
