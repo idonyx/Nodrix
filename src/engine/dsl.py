@@ -264,7 +264,7 @@ def format(definition):
             or set(targets) != {True, False}
             or counts[key] != 2
         ):
-            raise ValueError("Невозможно напечатать неполную развилку")
+            raise TypeError("Невозможно напечатать неполную развилку")
     for n in definition["nodes"]:
         k = n["id"]
         cfg = {} if k in gates else n["config"]
