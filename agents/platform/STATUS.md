@@ -1,3 +1,6 @@
+### Возобновление · 2026-12-23 17:19 · main · f5e1c0b
+Итог f5e1c0b. Приняты все 5 веток, Edge 15/15, Python 89/89 (10+22+17+20+20), pip check и рестарт Windows OK. README, Roadmap, V1 готовы к фиксации. Далее git diff --check и git branch --no-merged. Ограничения — нет реальных моделей, GitHub, VM и SaaS. Миграции 001–004. Пример POST /documents с name и text → 202 id, status ready. Рабочие изменения перед записью [ M Roadmap.md,  M contracts/V1.md, ?? README.md].
+
 ### Возобновление · 2026-12-23 17:18 · main · 217d16d
 Сборка 10358a6 прошла Edge 15/15 и перезапуск Uvicorn на 5199 с сохранением результата. Python 89/89 до изменения DELETE. Далее .venv/Scripts/python -m unittest discover -s tests/e2e, обновить Roadmap и запуск. Блокеры реальные модели, VM, серверная среда. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M playwright.local.mjs,  M src/platform_app/api.py,  M tests/e2e/test_integration.py, ?? tests/e2e/browser_server.py].
 
