@@ -1,3 +1,6 @@
+### Возобновление · 2026-12-23 17:19 · main · ae40c81
+Код f5e1c0b, документы ae40c81. Все feature/* объединены, git diff --check чисто. Приняты M1a/M1b/M2/M4b. Проверено 89/89 Python, 15/15 Edge, сборка и рестарт Windows. Блокеры и незавершённый SaaS перечислены в Roadmap. Далее git status -sb и запуск из README командой .venv/Scripts/python -m uvicorn platform_app.api:create_app --factory --app-dir src --host 127.0.0.1 --port 8000 --no-access-log. Без внешних вызовов. Рабочие изменения перед записью [].
+
 ### Возобновление · 2026-12-23 17:19 · main · f5e1c0b
 Итог f5e1c0b. Приняты все 5 веток, Edge 15/15, Python 89/89 (10+22+17+20+20), pip check и рестарт Windows OK. README, Roadmap, V1 готовы к фиксации. Далее git diff --check и git branch --no-merged. Ограничения — нет реальных моделей, GitHub, VM и SaaS. Миграции 001–004. Пример POST /documents с name и text → 202 id, status ready. Рабочие изменения перед записью [ M Roadmap.md,  M contracts/V1.md, ?? README.md].
 
