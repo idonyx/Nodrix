@@ -1,0 +1,85 @@
+import { test, expect } from "@playwright/test";
+for (const width of [360, 1440])
+  test("Разделы " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    for (const section of [
+      "connections",
+      "settings",
+      "patches",
+      "about",
+      "world",
+    ]) {
+      await page.goto("/app#" + "/app/" + section);
+      await expect(page.locator("h1")).toBeVisible();
+      if (section === "connections")
+        await expect(page.getByText(/demo · Демо/)).toBeVisible();
+      if (section === "patches") {
+        await page.locator("textarea").fill("--- a\n+++ b\n+hello");
+        await expect(page.locator(".plus").last()).toContainText("hello");
+      }
+      if (section === "about") {
+        await page.getByText("Показать успешные тесты").click();
+        await expect(page.getByText("Тесты прошли")).toBeVisible();
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    }
+    for (let i = 0; i < 4; i++)
+      await page.getByText("Шаг", { exact: true }).click();
+    await expect(page.getByText(/клетка занята/)).toBeVisible();
+    if (process.env.UPDATE_SCREENS)
+      await page.screenshot({ path: "screens/" + width + "-world.png" });
+    await page.getByLabel("Ход", { exact: true }).press("End");
+    await expect(page.getByText(/Цель достигнута/)).toBeVisible();
+    await page.getByLabel("Эпизод").selectOption("1");
+    await page.getByLabel("Ход", { exact: true }).press("End");
+    await expect(page.getByText(/Лимит исчерпан/)).toBeVisible();
+  });
+test("Индекс и удаление", async ({ page }) => {
+  await page.goto("/app#/app/knowledge");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "notes.md",
+      mimeType: "text/markdown",
+      buffer: Buffer.from("Nodrix"),
+    });
+  await page.getByText("Загрузить").click();
+  await expect(page.getByText("Документ обработан")).toBeVisible();
+  await page.getByLabel("Поиск по документам").fill("Nodrix");
+  await page.getByText("Найти").click();
+  await expect(page.locator("blockquote")).toContainText("Nodrix");
+  page.on("dialog", (d) => d.accept());
+  await page.getByText("Удалить").click();
+  await expect(page.getByText("Удалено")).toBeVisible();
+  await page.getByText("Найти").click();
+  await expect(page.getByText("Источников нет")).toBeVisible();
+});
+for (const passed of [true, false])
+  test("Ветка PR " + passed, async ({ page }) => {
+    await page.goto("/");
+    await page.getByText("Демо · Проверка PR").click();
+    await page.getByRole("button", { name: "Запустить" }).click();
+    await page
+      .locator("textarea[name=input]")
+      .fill(JSON.stringify({ passed, diff: "- return 1\n+ return 2" }));
+    await page.getByText("Начать").click();
+    await expect(
+      page.getByRole("heading", {
+        name: passed ? "Тесты прошли" : "Нужна проверка",
+      }),
+    ).toBeVisible();
+    await expect(page.locator(".step.skipped")).toContainText(
+      passed ? "fix" : "ok",
+    );
+  });
+test("Отмена", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("Открыть пример").click();
+  await page.getByRole("button", { name: "Запустить" }).click();
+  await page.locator("textarea[name=input]").fill('{"slow":true}');
+  await page.getByText("Начать").click();
+  await page.getByText("Остановить").click();
+  await expect(page.getByText("Отменено", { exact: true })).toBeVisible();
+});

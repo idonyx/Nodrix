@@ -1,3 +1,10 @@
+export type Session = {
+  workspaceId: string;
+  workspaces?: { id: string; name: string; role: string }[];
+};
+export function session(): Promise<Session> {
+  return request("/session");
+}
 let workspace: Promise<string> | undefined;
 export class HttpError extends Error {
   constructor(
@@ -23,6 +30,8 @@ async function request(
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
   });
+  if (response.status === 204) return null;
+  if (response.ok && path.includes("/artifacts/")) return response.blob();
   const data = await response.json().catch(() => null);
   if (!response.ok || !data)
     throw new HttpError(
@@ -39,8 +48,11 @@ export async function api<T>(
   method?: string,
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    workspace ??= request("/session")
-      .then((s) => "/workspaces/" + encodeURIComponent(s.workspaceId))
+    workspace ??= session()
+      .then((s) => {
+        if (!s.workspaceId) throw new HttpError(401, "Требуется вход");
+        return "/workspaces/" + encodeURIComponent(s.workspaceId);
+      })
       .catch((e) => {
         workspace = undefined;
         throw e;

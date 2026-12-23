@@ -1,3 +1,9 @@
+# Возобновление · 2026-12-23 17:10:56
+feature/web · код c62cc60. Рабочие файлы до фиксации —  M web/api.ts,  M web/demo.ts,  M web/editor.spec.ts,  M web/index.html,  M web/main.tsx,  M web/runs.tsx,  M web/screens/1440-dsl.png,  M web/screens/1440-editor.png,  M web/screens/1440-empty.png,  M web/screens/1440-report.png,  M web/screens/360-dsl.png,  M web/screens/360-editor.png,  M web/screens/360-empty.png,  M web/screens/360-report.png,  M web/style.css, ?? web/episodes.json, ?? web/navigation.tsx, ?? web/results.tsx, ?? web/screens/1440-world.png, ?? web/screens/360-world.png, ?? web/sections.spec.ts, ?? web/sections.tsx, ?? web/world.tsx
+Сборка и 12/12 Edge OK на API 39a5999. Два размера, редактирование DSL, запуск, отмена, обе ветки, документы, мир. Проверить последние маршруты main. Ограничения — VM, SaaS, мир по записям.
+Далее из web — npm.cmd run build и npm.cmd test с API main. Сверить git status -sb и git diff.
+<!-- resume-end -->
+
 # 03 · M1b · запуск и история
 
 Ветка feature/web, предыдущая передача caa906c (база 0517d13). Проверены Roadmap, contracts/V1.md и API из main 920f4c7 без слияния в ветку роли. Изменены только web/ и этот статус. Приёмку общего этапа ведёт 01.
