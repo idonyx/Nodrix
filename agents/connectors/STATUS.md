@@ -1,3 +1,53 @@
+# Возобновление · 2026-12-23 17:08 · feature/connectors
+Код 0f45f91487129b4a1dbd5153ae78c8a26a084d5e. До записи статуса изменения —  M agents/connectors/STATUS.md.
+M1–M5, доступная часть EXT готова. 6b033fe GitHub, 884ce89 мир, 0f45f91 execute и проверки. В main 4071729 нет подключения узлов в платформе.
+PowerShell из корня: $env:PYTHONPATH='src' затем python -m unittest discover -s tests/connectors — 17/17 OK. git diff --cached --check чисто.
+01 подключить connectors.CONFIG_SCHEMAS (JSON Schema config) и connectors.execute(request, ports). ports.workspace_id, authorize(runId, executionId) обязательны. workspaceId из запроса отклоняется.
+pr_diff {}. При ручном импорте GitHub.pull(7, token) сохранить repoId, number, baseSha, headSha. Для события использовать Delivery. resolve_pr(runId, executionId) возвращает (GitHub, snapshot, token) из разрешённой привязки запуска. Не брать из inputs.
+Выход содержит снимок, mode=static, diff, findings[{file,line,message,reason}], partial, omitted[{file,reason}]. Проверяются добавленные breakpoint() и конечные пробелы. Перед показом GitHub.report(output, token) добавляет stale и currentHeadSha. При сбое свежесть неизвестна.
+Бюджет 256 КиБ, до 100 замечаний. При 300 файлах возможны пропуски без имён, при ответе свыше 16 МиБ анализ пропущен. Для этих случаев file=null. 03 отображать содержимое как текст.
+world_action {"seed":42,"limit":100} → seed, rules, initial, actions, result (goal, 15 ходов, 3 ресурса). ports.decide(observation, monotonic_deadline) опционален, обязан сам соблюдать срок. По умолчанию локальный сценарий. connectors.world.replay(output) проверяет журнал без LLM.
+01 сохранить выход в снимке узла, миграция для узлов не нужна. Для webhook нужна транзакция deliveries + run по описанию ниже. 12 одновременных запросов дали 1×202 и 11×200 с блокировкой в тестовом порте. Реальная БД и сквозной UI не проверены.
+DNS восстановился, повтор HTTPS octocat/Hello-World завершился TimeoutError. Следующий шаг 01 — git show feature/connectors:agents/connectors/STATUS.md и подключение портов.
+Блокеры — публичный HTTPS-стенд отсутствует, таймаут GitHub API, подключение реестра и БД у 01.
+
+# Возобновление · 2026-12-23 17:07 · feature/connectors
+Код 0f45f91487129b4a1dbd5153ae78c8a26a084d5e. До записи статуса изменения —  M agents/connectors/STATUS.md.
+DNS восстановился, 17/17 OK. Далее — python с GitHub.pull, review и report на публичном примере octocat/Hello-World.
+Блокеры — публичный HTTPS-стенд отсутствует,  подключение реестра и БД у 01.
+
+# Возобновление · 2026-12-23 17:07 · feature/connectors
+Код 0f45f91487129b4a1dbd5153ae78c8a26a084d5e. До записи статуса изменения —  M agents/connectors/STATUS.md.
+17/17 OK включая 12 одновременных доставок через тестовый порт. Далее — python -c 'import socket' и проверка разрешения api.github.com, финальная передача.
+Блокеры — публичный HTTPS-стенд отсутствует, DNS GitHub, подключение реестра и БД у 01.
+
+# Возобновление · 2026-12-23 17:07 · feature/connectors
+Код 884ce89219ad027d9048cc8f2d4cdd7a6ec6610e. До записи статуса изменения —  M agents/connectors/STATUS.md,  M src/connectors/github.py,  M tests/connectors/test_github.py, ?? src/connectors/__init__.py, ?? tests/connectors/test_execute.py.
+16/16 OK до добавления конкурентного повтора. Далее — python -m unittest discover -s tests/connectors, проверка DNS и передача.
+Блокеры — публичный HTTPS-стенд отсутствует, DNS GitHub, подключение реестра и БД у 01.
+
+# Возобновление · 2026-12-23 17:06 · feature/connectors
+Код 884ce89219ad027d9048cc8f2d4cdd7a6ec6610e. До записи статуса изменения —  M agents/connectors/STATUS.md,  M src/connectors/github.py, ?? src/connectors/__init__.py, ?? tests/connectors/test_execute.py.
+Добавлены проверки доступа, срока и привязки PR. Далее — python -m unittest discover -s tests/connectors и повтор DNS.
+Блокеры — публичный HTTPS-стенд отсутствует, DNS GitHub, подключение реестра и БД у 01.
+
+# Возобновление · 2026-12-23 17:06 · feature/connectors
+Код 884ce89219ad027d9048cc8f2d4cdd7a6ec6610e. До записи статуса изменения —  M agents/connectors/STATUS.md,  M src/connectors/github.py, ?? src/connectors/__init__.py.
+Схемы и execute добавлены, предыдущие 12 проверок прошли до правок. Далее — добавить тесты и python -m unittest discover -s tests/connectors.
+Блокеры — публичный HTTPS-стенд отсутствует, DNS GitHub, подключение реестра и БД у 01.
+
+# Возобновление · 2026-12-23 11:52 · feature/connectors
+Последний SHA кода 884ce89219ad027d9048cc8f2d4cdd7a6ec6610e. Незакоммиченные файлы кода и тестов — нет. Обновлён agents/connectors/STATUS.md.
+M3b 8/8 OK, M4b 4/4 OK. Мир зафиксирован.
+Блокеры — DNS api.github.com (11001), нет согласованного публичного HTTPS-стенда. Реестр, БД и HTTP у 01.
+Далее — git status -sb, добавить схемы конфигурации и execute V1 для обоих узлов.
+
+# Возобновление · 2026-12-23 11:52 · feature/connectors
+Последний SHA кода 6b033fe439f061f0ca32ea220e041fc081442769. Незакоммиченные файлы кода и тестов — ?? src/connectors/world.py, ?? tests/connectors/test_world.py. Обновлён agents/connectors/STATUS.md.
+M3b импорт по номеру, сравнение SHA, частичный отчёт и свежесть. 8/8 OK. M4b мир, журнал, повтор, конфликт и цель за 15 ходов. test_world.py 4/4 OK.
+Блокеры — DNS api.github.com (11001), нет согласованного публичного HTTPS-стенда. Реестр, БД и HTTP у 01.
+Далее — git diff и git status, зафиксировать мир, затем execute и схемы V1, проверки изоляции и повторов.
+
 # EXT · M2 · локальный источник demo-pr
 
 Часть 05 готова к передаче. Ветка feature/connectors, первый пакет acb6c2d ещё не слит в main b262b27. База контрактов 0517d13. Сравнение git diff HEAD main -- contracts не выявило изменений. Общая приёмка M2 остаётся у 01.
