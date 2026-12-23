@@ -94,7 +94,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         ):
             return error(401, "Только локальный доступ")
         route = request.url.path
-        public = route in ("/api/v1/session", "/", "/app", "/app/") or route.startswith(
+        public = route in ("/api/v1/session", "/", "/app", "/app/", "/app/workflows") or route.startswith(
             ("/assets/", "/app/workflows/")
         )
         if not public and request.cookies.get("session") != token:
@@ -259,6 +259,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         @app.get("/")
         @app.get("/app")
         @app.get("/app/")
+        @app.get("/app/workflows")
         @app.get("/app/workflows/{workflow_id:uuid}")
         def editor():
             return FileResponse(web_dist / "index.html", headers={"Cache-Control": "no-cache"})

@@ -58,6 +58,7 @@ class EditorTests(unittest.TestCase):
             app = create_app(root / "test.db", worker=False, web_dist=dist)
             with TestClient(app, base_url="http://127.0.0.1") as client:
                 self.assertEqual(client.get("/").text, "editor")
+                self.assertEqual(client.get("/app/workflows").text, "editor")
                 self.assertEqual(client.get(f"/app/workflows/{uuid4()}").text, "editor")
                 self.assertEqual(client.get("/assets/main.js").text, "app")
                 self.assertEqual(client.get("/assets/missing.js").status_code, 404)
@@ -65,6 +66,29 @@ class EditorTests(unittest.TestCase):
                 self.assertEqual(client.get("/api/v1/workspaces/x/workflows").status_code, 401)
                 client.get("/api/v1/session")
                 self.assertEqual(client.get("/api/v1/missing").status_code, 404)
+
+    def test_open_older_draft_from_list(self):
+        with TemporaryDirectory() as folder:
+            app = create_app(Path(folder) / "test.db", worker=False)
+            with TestClient(app, base_url="http://127.0.0.1") as client:
+                workspace = client.get("/api/v1/session").json()["workspaceId"]
+                url = f"/api/v1/workspaces/{workspace}/workflows"
+                graph = fixture("empty")["definition"]
+                ids = []
+                for i in range(26):
+                    draft = client.post(url, json={"name": str(i), "definition": graph})
+                    self.assertEqual(draft.status_code, 201)
+                    ids.append(draft.json()["id"])
+                first = client.get(url).json()
+                self.assertEqual(len(first["items"]), 25)
+                second = client.get(url, params={"cursor": first["nextCursor"]}).json()
+                self.assertIsNone(second["nextCursor"])
+                items = first["items"] + second["items"]
+                self.assertCountEqual([item["id"] for item in items], ids)
+                older = second["items"][0]
+                reopened = client.get(url + "/" + older["id"]).json()
+                self.assertEqual(older, {key: reopened[key] for key in
+                                         ("id", "name", "revision", "latestVersionId")})
 
     def test_reopen_unapplied_source(self):
         with TemporaryDirectory() as folder:
