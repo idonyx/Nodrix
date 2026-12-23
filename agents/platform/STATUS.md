@@ -1,3 +1,12 @@
+### Возобновление · 2026-12-23 17:12 · main · 60aa677
+Сборка Edge 12/12 с fbef790. Внесены тесты бюджета, доставки и мира. Далее .venv/Scripts/python -m unittest discover -s tests/e2e. Модели подменены, VM и SaaS отсутствуют. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M playwright.local.mjs,  M src/platform_app/api.py,  M src/platform_app/ports.py,  M tests/e2e/test_integration.py, ?? migrations/versions/003_bindings.py].
+
+### Возобновление · 2026-12-23 17:11 · main · 60aa677
+Приняты 0789599 и fbef790. Маршруты разделов и 003 в работе. Ранее Edge 6/6. Далее сборка node node_modules/vite/bin/vite.js build, Edge на 5197, e2e. Внешние службы не подключены. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M playwright.local.mjs,  M src/platform_app/api.py,  M src/platform_app/ports.py, ?? migrations/versions/003_bindings.py].
+
+### Возобновление · 2026-12-23 17:11 · main · 7c27e86
+003 связывает PR и patch с попытками. Настроены порты и подписанный webhook. Предыдущие проверки 13/13, Edge 6/6. Далее проверить 003 и адаптеры через .venv/Scripts/python -m unittest discover -s tests/e2e. Использовать только локальные имитации. Рабочие изменения перед записью [ M src/platform_app/api.py,  M src/platform_app/ports.py, ?? migrations/versions/003_bindings.py].
+
 ### Возобновление · 2026-12-23 17:10 · main · 33bd8e7
 Edge 6/6 на 5197, e2e 13/13. Миграция 003 в работе. Далее подключить PR и патчи, проверить .venv/Scripts/python -m unittest discover -s tests/e2e. Внешние модели и VM отсутствуют. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py, ?? migrations/versions/003_bindings.py, ?? playwright.local.mjs].
 

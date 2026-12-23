@@ -4,11 +4,14 @@ from hashlib import sha256
 from fastapi import HTTPException, Response
 from intelligence.knowledge import Knowledge
 
+from runner.controller import Patch, Scope, Snapshot
 from .db import save_run, uid, write
 
 
 class Ports:
-    def __init__(self, engine, workspace, models):
+    def __init__(self, engine, workspace, models, github=None, snapshots=None):
+        self.github = github
+        self.snapshots = snapshots or {}
         self.engine = engine
         self.workspace_id = self.workspace = workspace
         self.models = models
@@ -58,13 +61,80 @@ class Ports:
             run["revision"] += 1
             save_run(sql, run)
 
-    def artifact(self, kind, content):
-        key = uid()
-        digest = sha256(content).hexdigest()
+    def resolve_pr(self, run, execution):
+        if not self.github or not self.authorize(run, execution):
+            raise PermissionError
+        with self.engine.connect() as db:
+            client, token, *_ = self.github
+            data = db.exec_driver_sql("SELECT snapshot FROM pull_requests WHERE run=? AND installation=?",
+                                      (run, client.installation_id)).scalar()
+            if not data or json.loads(data)["repoId"] != client.repo_id:
+                raise PermissionError
+            return client, json.loads(data), token
+
+    def verify_pr(self, execution, parent):
+        with self.engine.connect() as db:
+            row = db.exec_driver_sql("""SELECT r.snapshot,v.snapshot FROM attempts a
+                JOIN runs r ON r.id=a.run JOIN versions v ON v.id=r.version
+                WHERE a.id=? AND r.workspace=? AND a.state='running'""",
+                (execution, self.workspace)).first()
+            if not row:
+                return False
+            ids = {n["id"] for n in json.loads(row[1])["definition"]["nodes"] if n["type"]=="pr_diff"}
+            return any(n["nodeId"] in ids and n.get("output") == parent
+                       for n in json.loads(row[0])["nodes"])
+
+    def binding(self, sql, execution):
+        row = sql("""SELECT r.id,r.version,v.workflow,v.snapshot,a.node FROM runs r
+                     JOIN attempts a ON r.id=a.run JOIN versions v ON v.id=r.version
+                     WHERE a.id=? AND a.state='running' AND r.workspace=?""",
+                  (execution, self.workspace)).first()
+        if (not row or row.version not in self.snapshots or
+                self.snapshots[row.version].scope.workspace != self.workspace or
+                self.snapshots[row.version].scope.project != row.workflow):
+            raise PermissionError
+        graph = json.loads(row.snapshot)["definition"]
+        return row, graph, self.snapshots[row.version]
+
+    def snapshot(self, execution, paths):
+        with self.engine.connect() as db:
+            row, graph, source = self.binding(db.exec_driver_sql, execution)
+            if set(paths) & source.tests or not set(paths) <= source.files.keys():
+                return None
+            return dict(workspaceId=self.workspace, snapshotId=source.id, baseSha=source.revision,
+                        files={p:source.files[p].decode("utf8") for p in paths})
+
+    def save_patch(self, execution, snapshot_id, revision, content):
         with write(self.engine) as sql:
+            row, graph, source = self.binding(sql, execution)
+            if (source.id, source.revision) != (snapshot_id, revision):
+                return None
+            paths = next(n["config"]["files"] for n in graph["nodes"] if n["id"] == row.node)
+            key = uid()
             sql("INSERT INTO artifacts VALUES (?,?,?,?,?)",
-                (key, self.workspace, kind, content, digest))
-        return dict(id=key, kind=kind, sizeBytes=len(content), sha256=digest)
+                (key, self.workspace, "patch", content, sha256(content).hexdigest()))
+            sql("INSERT INTO patches VALUES (?,?,?,?,?)",
+                (key, execution, snapshot_id, revision, json.dumps(paths)))
+            return key
+
+    def resolve_patch(self, run, execution):
+        with self.engine.connect() as db:
+            row, graph, source = self.binding(db.exec_driver_sql, execution)
+            parents = [e["from"] for e in graph["edges"] if e["to"] == row.node]
+            if run != row.id or len(parents) != 1:
+                raise PermissionError
+            data = db.exec_driver_sql("""SELECT p.*,f.content,f.digest FROM patches p
+                JOIN attempts a ON p.execution=a.id JOIN artifacts f ON f.id=p.artifact
+                WHERE a.run=? AND a.node=? AND a.state='succeeded' AND f.workspace=?
+                AND p.snapshot=? AND p.revision=?""",
+                (run, parents[0], self.workspace, source.id, source.revision)).one_or_none()
+            if not data:
+                raise PermissionError
+            scope = Scope(self.workspace, row.workflow, source.scope.user, execution)
+            snapshot = Snapshot(scope, source.id, source.revision, source.files, source.tests)
+            patch = Patch(scope, data.artifact, source.id, source.revision,
+                          frozenset(json.loads(data.selected)), data.content, data.digest)
+            return scope, snapshot, patch
 
 
 def routes(api, ports):

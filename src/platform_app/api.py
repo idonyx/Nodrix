@@ -71,11 +71,11 @@ def check(graph):
 
 
 def create_app(path=None, *, planner=examples.plan, executor=examples.execute, worker=True,
-               web_dist=ROOT / "web" / "dist", models=None):
+               web_dist=ROOT / "web" / "dist", models=None, github=None, snapshots=None):
     path = path or Path(os.environ["LOCALAPPDATA"]) / "AIWorkflow" / "local.sqlite3"
     engine, workspace = initialize(path)
     token = secrets.token_urlsafe()
-    ports = Ports(engine, workspace, models or {})
+    ports = Ports(engine, workspace, models or {}, github, snapshots)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -102,8 +102,10 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
             return error(401, "Только локальный доступ")
         route = request.url.path
         public = route in ("/api/v1/session", "/", "/app", "/app/", "/app/workflows", "/app/runs") or route.startswith(
-            ("/assets/", "/app/workflows/", "/app/runs/")
+            ("/assets/", "/app/")
         )
+        if route == "/api/v1/hooks/github":
+            public = True
         if not public and request.cookies.get("session") != token:
             return error(401, "Требуется сессия")
         return await call_next(request)
@@ -220,9 +222,18 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
 
     @api.post("/runs", status_code=202)
     def start(body: Start, idempotency_key: str = Header(min_length=1)):
+        if idempotency_key.startswith("github:"):
+            raise HTTPException(422, "Reserved key")
+        return enqueue(body, idempotency_key)
+
+    def enqueue(body, idempotency_key, pr=None):
         data = body.model_dump()
         fingerprint = digest(data)
         with write(engine) as sql:
+            if pr and "deliveryId" in pr:
+                if sql("SELECT run FROM pull_requests WHERE installation=? AND delivery=?",
+                       (github[0].installation_id, pr["deliveryId"])).first():
+                    return None
             old = sql("SELECT id,body_hash FROM runs WHERE workspace=? AND request_key=?",
                       (workspace, idempotency_key)).first()
             if old:
@@ -240,8 +251,50 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
             sql("INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)",
                 (run["id"], workspace, body.versionId, idempotency_key, fingerprint,
                  json.dumps(data), "queued", json.dumps(run)))
+            if pr:
+                sql("INSERT INTO pull_requests VALUES (?,?,?,?)", (run["id"], github[0].installation_id,
+                    pr.get("deliveryId"), json.dumps(pr)))
             save_run(sql, run)
         return dict(runId=run["id"], status="queued")
+
+    def import_pr(pr):
+        body = Start(versionId=github[3], input={}, tokenLimit=0)
+        return enqueue(body, "github:" + uid(), pr)
+
+    @app.post("/api/v1/hooks/github")
+    async def hook(request: Request):
+        if not github:
+            raise HTTPException(503, "GitHub disabled")
+        client, _, secret, _ = github
+        raw = await request.body()
+        status = client.webhook(raw, request.headers, secret,
+                                lambda installation, pr: bool(import_pr(pr)))
+        if status >= 400:
+            raise HTTPException(status, "GitHub event rejected")
+        return Response(status_code=status)
+
+    @api.post("/pulls/{number}", status_code=202)
+    def pull(number: int):
+        if not github:
+            raise HTTPException(503, "GitHub disabled")
+        try:
+            return import_pr(github[0].pull(number, github[1]))
+        except (OSError, KeyError, ValueError):
+            raise HTTPException(503, "GitHub unavailable")
+
+    @api.get("/runs/{key}/report")
+    def report(key: str):
+        result = snapshot(key).get("result", {})
+        if not github or not isinstance(result, dict) or "headSha" not in result:
+            raise HTTPException(404, "Report unavailable")
+        with engine.connect() as db:
+            pr = db.exec_driver_sql("SELECT snapshot FROM pull_requests WHERE run=?", (key,)).scalar()
+        if not pr or any(result.get(k) != json.loads(pr)[k] for k in ("headSha","baseSha","repoId","number")):
+            raise HTTPException(404, "Report unavailable")
+        try:
+            return github[0].report(result, github[1])
+        except (OSError, KeyError, ValueError):
+            return dict(result, stale=None)
 
     @api.get("/runs/{key}")
     def snapshot(key: str):
@@ -296,6 +349,13 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         @app.get("/")
         @app.get("/app")
         @app.get("/app/")
+        @app.get("/app/knowledge")
+        @app.get("/app/connections")
+        @app.get("/app/patches")
+        @app.get("/app/settings")
+        @app.get("/app/world")
+        @app.get("/app/about")
+        @app.get("/app/new")
         @app.get("/app/workflows")
         @app.get("/app/runs")
         @app.get("/app/runs/{run_id:uuid}")

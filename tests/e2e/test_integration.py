@@ -71,3 +71,44 @@ class Integration(unittest.TestCase):
         time.sleep(.3)
         self.assertEqual(self.c.get(url).json(), cancelled)
 
+
+    def test_delivery(self):
+        import hmac
+        import secrets
+        from uuid import uuid4
+        from connectors.github import GitHub
+        binding = [GitHub(101, 202, "example/demo"), "", secrets.token_bytes(), None]
+        self.open(worker=False, github=binding)
+        draft = self.c.post(self.base+"/workflows", json=dict(name="pr",definition=examples.hello)).json()
+        binding[3] = self.c.post(self.base+"/workflows/"+draft["id"]+"/versions",
+                                 json={"revision":1}).json()["versionId"]
+        raw = Path("tests/connectors/pr.json").read_bytes()
+        headers = {"X-GitHub-Event":"pull_request","X-GitHub-Delivery":str(uuid4()),
+                   "X-Hub-Signature-256":"sha256="+hmac.digest(binding[2],raw,"sha256").hex()}
+        for code in (202, 200):
+            self.assertEqual(self.c.post("/api/v1/hooks/github",content=raw,headers=headers).status_code, code)
+        self.assertEqual(self.c.post("/api/v1/hooks/github",content=raw+b" ",headers=headers).status_code,401)
+        self.assertEqual(len(self.c.get(self.base+"/runs").json()["items"]),1)
+
+    def test_world(self):
+        from connectors.world import replay
+        self.open()
+        graph = examples.fixture("hello/definition")
+        graph["nodes"][1].update(type="world_action",config={"seed":42})
+        result = self.wait(self.start(graph,{}))["result"]
+        self.assertEqual(replay(result),result)
+
+    def test_budget_and_search(self):
+        from intelligence import Model
+        from unittest.mock import patch
+        self.open(models={"local":Model("http://127.0.0.1/chat","test",10,lambda _:20)})
+        doc = self.c.post(self.base+"/documents",json=dict(name="test.md",text="Nodrix")).json()
+        graph = examples.fixture("hello/definition")
+        graph["nodes"][1].update(type="llm",config=dict(provider="local",query="Nodrix"))
+        with patch("intelligence.post",return_value=(200,dict(
+                choices=[dict(message=dict(content="yes"))],
+                usage=dict(prompt_tokens=5,completion_tokens=2)))):
+            run = self.wait(self.start(graph,{}))
+        self.assertEqual(run["result"]["sources"][0]["documentId"],doc["id"])
+        self.assertEqual(len(run["usage"]),1)
+        self.assertEqual(run["usage"][0]["outputTokens"],2)
