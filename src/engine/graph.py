@@ -1,7 +1,8 @@
 import json
-from pathlib import Path
 from collections import deque
-from graphlib import TopologicalSorter, CycleError
+from graphlib import CycleError, TopologicalSorter
+from pathlib import Path
+
 from jsonschema import Draft202012Validator
 
 schema = Draft202012Validator(

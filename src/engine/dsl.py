@@ -1,6 +1,7 @@
 import json
-import re
 import math
+import re
+
 from .graph import schema
 
 ID = r"[A-Za-z_][A-Za-z_0-9]*"
