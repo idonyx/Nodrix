@@ -9,7 +9,7 @@ for (const width of [360, 1440])
       "about",
       "world",
     ]) {
-      await page.goto("/app#" + "/app/" + section);
+      await page.goto("/app/" + section);
       await expect(page.locator("h1")).toBeVisible();
       if (section === "connections")
         await expect(page.getByText(/demo · Демо/)).toBeVisible();
@@ -37,7 +37,7 @@ for (const width of [360, 1440])
     await expect(page.getByText(/Лимит исчерпан/)).toBeVisible();
   });
 test("Индекс и удаление", async ({ page }) => {
-  await page.goto("/app#/app/knowledge");
+  await page.goto("/app/knowledge");
   await page.locator("input[type=file]").setInputFiles({
     name: "notes.md",
     mimeType: "text/markdown",
@@ -116,4 +116,11 @@ test("Нет передачи без согласия и подключения"
   await page.getByText("Начать").click();
   await expect(page.getByText(/Недоступно подключение openai/)).toBeVisible();
   expect(runs).toBe(0);
+});
+
+test("Отключённый GitHub", async ({ page }) => {
+  await page.goto("/app/connections");
+  await page.getByLabel(/Номер PR/).fill("12");
+  await page.getByText("Импортировать PR").click();
+  await expect(page.getByText(/GitHub недоступен/)).toBeVisible();
 });

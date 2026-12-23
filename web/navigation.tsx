@@ -6,13 +6,7 @@ export const page = routePath.split("?")[0];
 export const runQuery = new URLSearchParams(
   location.search || routePath.split("?")[1],
 );
-// shortcut: FastAPI отдаёт HTML только для редактора и списка, пока остальные ссылки открываем через /app.
-export const link = (path: string) =>
-  import.meta.env.PROD &&
-  !path.startsWith("/app/workflows") &&
-  !path.startsWith("/app/runs")
-    ? "/app#" + path
-    : path;
+export const link = (path: string) => path;
 export const sections: Record<string, string> = {
   workflows: "Процессы",
   runs: "Запуски",

@@ -127,6 +127,7 @@ function Knowledge() {
   );
 }
 function Connections() {
+  const [sending, busy] = useState(false);
   const [items, set] = useState<
       { provider: string; available: boolean; mode: string }[]
     >([]),
@@ -162,6 +163,40 @@ function Connections() {
       <p>
         Проверяется конфигурация сервера. Запросы к моделям не отправляются.
       </p>
+      <h2>GitHub</h2>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (sending) return;
+          busy(true);
+          warn("");
+          const number = Number(new FormData(e.currentTarget).get("number"));
+          try {
+            const response = await api<{ runId: string }>(
+              "/pulls/" + number,
+              {},
+            );
+            location.assign("/app/runs/" + response.runId);
+          } catch (e) {
+            warn(
+              message(e).startsWith("GitHub")
+                ? "GitHub недоступен. Проверьте конфигурацию сервера."
+                : message(e),
+            );
+            busy(false);
+          }
+        }}
+      >
+        <label>
+          Номер PR в разрешённом репозитории
+          <input type="number" min="1" required name="number" />
+        </label>
+        <p>
+          Сервер запросит изменения у GitHub и запустит анализ без записи в
+          репозиторий.
+        </p>
+        <button disabled={sending}>Импортировать PR</button>
+      </form>
       <h2>Среда выполнения</h2>Нет подтверждения доступности VM. Проверка кода
       недоступна.
     </>
