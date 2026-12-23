@@ -14,7 +14,8 @@ from starlette.exceptions import HTTPException as HTTPError
 
 from . import examples
 from .db import ROOT, digest, initialize, save_run, uid, write
-from .dispatcher import loop
+from .dispatcher import ACTIVE, loop, terminate
+from .ports import Ports, routes
 
 
 class Body(BaseModel):
@@ -50,7 +51,7 @@ class Publish(Body):
 class Start(Body):
     versionId: str
     input: dict
-    tokenLimit: int = Field(ge=0)
+    tokenLimit: int = Field(ge=0, le=8000)
 
 
 def error(status, message, issues=None):
@@ -59,21 +60,26 @@ def error(status, message, issues=None):
 
 
 def check(graph):
+    if isinstance(graph.get("nodes"), list) and len(graph["nodes"]) > 100:
+        raise HTTPException(422, "Не более 100 узлов")
+    if isinstance(graph.get("edges"), list) and len(graph["edges"]) > 300:
+        raise HTTPException(422, "Не более 300 связей")
     issue = next(examples.schema.iter_errors(graph), None)
     if issue:
         raise HTTPException(422, f"Неверное определение {issue.json_path}")
 
 
 def create_app(path=None, *, planner=examples.plan, executor=examples.execute, worker=True,
-               web_dist=ROOT / "web" / "dist"):
+               web_dist=ROOT / "web" / "dist", models=None):
     path = path or Path(os.environ["LOCALAPPDATA"]) / "AIWorkflow" / "local.sqlite3"
     engine, workspace = initialize(path)
     token = secrets.token_urlsafe()
+    ports = Ports(engine, workspace, models or {})
 
     @asynccontextmanager
     async def lifespan(app):
         stop = Event()
-        thread = Thread(target=loop, args=(stop, engine, planner, executor))
+        thread = Thread(target=loop, args=(stop, engine, planner, executor, ports))
         if worker:
             thread.start()
         try:
@@ -94,8 +100,8 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         ):
             return error(401, "Только локальный доступ")
         route = request.url.path
-        public = route in ("/api/v1/session", "/", "/app", "/app/", "/app/workflows") or route.startswith(
-            ("/assets/", "/app/workflows/")
+        public = route in ("/api/v1/session", "/", "/app", "/app/", "/app/workflows", "/app/runs") or route.startswith(
+            ("/assets/", "/app/workflows/", "/app/runs/")
         )
         if not public and request.cookies.get("session") != token:
             return error(401, "Требуется сессия")
@@ -120,6 +126,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         return dict(workspaceId=workspace)
 
     api = APIRouter(prefix=f"/api/v1/workspaces/{workspace}")
+    routes(api, ports)
 
     def fetch(sql, table, key):
         column = "draft" if table == "workflows" else "snapshot"
@@ -214,8 +221,8 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
                 return dict(runId=old.id, status="queued")
             graph = fetch(sql, "versions", body.versionId)["definition"]
             check(graph)
-            if graph != examples.hello:
-                raise NotImplementedError
+            if examples.validate(graph)["issues"]:
+                raise HTTPException(422, "Недопустимый граф")
             nodes = [dict(nodeId=n["id"], status="pending", attempt=0, startedAt=None,
                           finishedAt=None, retryAt=None) for n in graph["nodes"]]
             run = dict(id=uid(), versionId=body.versionId, status="queued", revision=1,
@@ -229,6 +236,26 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
     @api.get("/runs/{key}")
     def snapshot(key: str):
         return get("runs", key)
+
+    @api.post("/runs/{key}/cancel", status_code=202)
+    def cancel(key: str, response: Response):
+        with write(engine) as sql:
+            run = fetch(sql, "runs", key)
+            if run["status"] in ACTIVE:
+                terminate(sql, run, "cancelled")
+            else:
+                response.status_code = 200
+            return run
+
+    @api.get("/runs/{key}/attempts")
+    def attempts(key: str):
+        snapshot(key)
+        with engine.connect() as db:
+            rows = db.exec_driver_sql("""SELECT id,node,number,state,started,finished,error
+                                         FROM attempts WHERE run=? ORDER BY rowid""", (key,))
+            return dict(items=[dict(executionId=r.id, nodeId=r.node, attempt=r.number,
+                                    status=r.state, startedAt=r.started, finishedAt=r.finished,
+                                    error=json.loads(r.error) if r.error else None) for r in rows])
 
     def page(query, args, cursor):
         with engine.connect() as db:
@@ -260,6 +287,8 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         @app.get("/app")
         @app.get("/app/")
         @app.get("/app/workflows")
+        @app.get("/app/runs")
+        @app.get("/app/runs/{run_id:uuid}")
         @app.get("/app/workflows/{workflow_id:uuid}")
         def editor():
             return FileResponse(web_dist / "index.html", headers={"Cache-Control": "no-cache"})

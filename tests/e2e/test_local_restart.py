@@ -40,10 +40,10 @@ class RecoveryTests(unittest.TestCase):
 import os, sys
 from pathlib import Path
 from platform_app.db import initialize
-from platform_app.dispatcher import dispatch
+from platform_app.dispatcher import tick, work
 from platform_app.examples import plan
 engine, _ = initialize(Path(sys.argv[1]))
-dispatch(engine, plan, lambda request, ports: os._exit(17))
+work(engine, tick(engine, plan)[0], lambda request, ports: os._exit(17), None)
 """, str(path)], timeout=15)
             self.assertEqual(worker.returncode, 17)
 
@@ -61,3 +61,4 @@ dispatch(engine, plan, lambda request, ports: os._exit(17))
                 self.assertEqual(saved["result"], fixture("hello/succeeded")["result"])
                 self.assertEqual(saved["nodes"][0]["attempt"], 2)
                 self.assertEqual(len(client.get(api + "/runs").json()["items"]), 1)
+
