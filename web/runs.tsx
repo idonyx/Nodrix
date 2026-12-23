@@ -10,6 +10,7 @@ export const runQuery = new URLSearchParams(
 );
 import { useEffect, useRef, useState } from "react";
 import { api, message, HttpError } from "./api";
+import prInput from "../contracts/fixtures/demo-pr/input.json";
 import type { Draft } from "./demo";
 
 type Snapshot = {
@@ -110,8 +111,10 @@ export function Workflows() {
 
 export function Launch({
   publish,
+  pr,
   versionId,
 }: {
+  pr?: boolean;
   publish?: () => Promise<string>;
   versionId?: string;
 }) {
@@ -161,14 +164,14 @@ export function Launch({
     >
       <h1>Запуск · Демо M0</h1>
       <p>
-        Локальная платформа выполняет только исходный пример hello. Вход
+        Локальная платформа · доступность шагов проверит сервер. Вход
         сохраняется в истории.
       </p>
       <label>
         Вход (JSON)
         <textarea
           name="input"
-          defaultValue="{}"
+          defaultValue={pr ? JSON.stringify(prInput, null, 2) : "{}"}
           aria-describedby="launchError"
         />
       </label>

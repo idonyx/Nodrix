@@ -6,6 +6,7 @@ import "./style.css";
 import {
   blank,
   example,
+  demoPR,
   chain,
   format,
   parse,
@@ -25,7 +26,14 @@ type RecordDraft = Draft & {
 };
 type Saved = { id: string; revision: number; draft: Draft };
 const prefix = "hello:";
-const icons = { input: "↳", note: "T", report: "▤" };
+const icons = {
+  input: "↳",
+  note: "T",
+  report: "▤",
+  branch: "◇",
+  test: "✓",
+  review: "≡",
+};
 const position = (i: number) => ({ x: 48, y: 44 + i * 156 });
 const initial = location.pathname.match(
   /^\/app\/workflows\/([\da-f-]{36})$/,
@@ -81,14 +89,74 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
     future = useRef<Draft[]>([]);
   const g = d.definition;
   const node = g.nodes.find((n) => n.id === selected);
-  const ordered = chain(g);
   const reason = d.sourceDirty
     ? "Примените DSL или верните рабочий текст"
-    : typeof ordered === "string"
-      ? ordered
-      : "";
+    : chain(g);
   const dirty = d !== (saved?.draft ?? blank);
-  const issue = d.sourceDirty ? parse(d.source) : null;
+  const [dslNotice, notice] = useState("");
+  const [parsed, received] = useState<{
+    source: string;
+    result: ReturnType<typeof parse>;
+  }>();
+  const issue =
+    d.sourceDirty && parsed?.source === d.source ? parsed.result : null;
+  const [branch, chooseBranch] = useState(true);
+  const visual = useRef<Graph | undefined>(undefined);
+  useEffect(() => {
+    let current = true;
+    notice("");
+    if (!d.sourceDirty && visual.current !== g) return;
+    const timer = setTimeout(async () => {
+      try {
+        if (d.sourceDirty) {
+          const data = await api<{
+            definition: Graph | null;
+            issues: { line: number; column: number; message: string }[];
+          }>("/dsl/parse", { source: d.source });
+          if (!current) return;
+          const problem = data.issues[0];
+          if (problem)
+            received({
+              source: d.source,
+              result: {
+                line: problem.line || 1,
+                column: problem.column || 1,
+                message: problem.message,
+              },
+            });
+          else if (
+            data.definition &&
+            data.definition.nodes.every((n) => Object.hasOwn(types, n.type))
+          )
+            received({ source: d.source, result: data.definition });
+          else notice("Сервер вернул неподдерживаемый граф");
+        } else {
+          const data = await api<{ source: string }>("/dsl/format", {
+            definition: g,
+          });
+          if (current && typeof data.source === "string")
+            set((prev) =>
+              prev.definition === g &&
+              !prev.sourceDirty &&
+              prev.source !== data.source
+                ? { ...prev, source: data.source }
+                : prev,
+            );
+        }
+      } catch (e) {
+        if (!current) return;
+        if (e instanceof HttpError && e.status === 503) {
+          notice("Демо · локальная проверка hello. " + e.message);
+          if (d.sourceDirty)
+            received({ source: d.source, result: parse(d.source) });
+        } else notice(message(e));
+      }
+    }, 200);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [g, d.source, d.sourceDirty]);
   function change(next: Draft) {
     past.current.push(d);
     if (past.current.length > 80) past.current.shift();
@@ -98,6 +166,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
     warn("");
   }
   function graph(definition: Graph) {
+    visual.current = definition;
     change({
       ...d,
       definition,
@@ -158,6 +227,16 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
   }
   async function publish() {
     const { id, revision } = await persist();
+    const checked = await api<{
+      issues: { message: string; nodeId?: string }[];
+    }>("/workflows/" + id + "/validate", { definition: g });
+    if (checked.issues.length)
+      throw new HttpError(
+        422,
+        checked.issues
+          .map((i) => (i.nodeId ? i.nodeId + " · " : "") + i.message)
+          .join(", "),
+      );
     const version = await api<{ versionId: string }>(
       "/workflows/" + id + "/versions",
       { revision },
@@ -209,18 +288,43 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
     open("edit");
   }
   function add(type: Kind, parent?: string) {
-    const base = { input: "start", note: "message", report: "result" }[type];
+    const base = {
+      input: "start",
+      note: "message",
+      report: "result",
+      branch: "gate",
+      test: "tests",
+      review: "review",
+    }[type];
     let key = base;
     for (let i = 2; g.nodes.some((n) => n.id === key); i++) key = base + i;
     const step = {
       id: key,
       type,
-      config: type === "note" ? { text: "Привет, мир!" } : {},
+      config:
+        type === "branch"
+          ? { path: "tests.passed", op: "eq", value: true }
+          : type === "test"
+            ? { profile: "demo" }
+            : type === "review"
+              ? { provider: "demo" }
+              : type === "note"
+                ? { text: "Привет, мир!" }
+                : {},
     };
     graph({
       ...g,
       nodes: [...g.nodes, step],
-      edges: parent ? [...g.edges, { from: parent, to: key }] : g.edges,
+      edges: parent
+        ? [
+            ...g.edges,
+            {
+              from: parent,
+              to: key,
+              ...(node?.type === "branch" ? { when: branch } : {}),
+            },
+          ]
+        : g.edges,
     });
     inspect(key);
   }
@@ -245,7 +349,13 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
         {types[n.type]} · {n.id}
         <small>
           {n.config.text ??
-            (n.type === "input" ? "Данные запуска" : "Итог процесса")}
+            (n.type === "branch"
+              ? (n.config.path ?? "Выражение DSL")
+              : n.type === "input"
+                ? "Данные запуска"
+                : n.type === "report"
+                  ? "Итог процесса"
+                  : "Демо")}
         </small>
       </span>
     </button>
@@ -281,6 +391,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
           id: e.from + "-" + e.to,
           source: e.from,
           target: e.to,
+          label: e.when === undefined ? "" : e.when ? "Да" : "Нет",
           markerEnd: { type: MarkerType.ArrowClosed, color: "#52637b" },
           style: { stroke: "#52637b", strokeWidth: 1.6 },
         }))}
@@ -382,6 +493,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
                 />
               </div>
               <div id="issues" aria-live="polite">
+                <small>{dslNotice}</small>
                 {issue && "message" in issue && (
                   <button
                     className="error"
@@ -466,6 +578,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
               >
                 Открыть пример
               </button>
+              <button onClick={() => change(demoPR)}>Демо · Проверка PR</button>
             </div>
           </div>
         ) : mode === "Схема" ? (
@@ -478,7 +591,12 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
                 <small>
                   {g.edges
                     .filter((e) => e.from === n.id)
-                    .map((e) => "→ " + e.to)
+                    .map(
+                      (e) =>
+                        (e.when === undefined ? "" : e.when ? "Да " : "Нет ") +
+                        "→ " +
+                        e.to,
+                    )
                     .join(" ")}
                 </small>
               </li>
@@ -556,6 +674,57 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
                 />
               </label>
             )}
+            {node.type === "branch" &&
+              (node.config.expr ? (
+                <p>Составное условие редактируется в DSL</p>
+              ) : (
+                <>
+                  <label>
+                    Поле родителя
+                    <input
+                      value={node.config.path}
+                      onChange={(e) =>
+                        update({
+                          ...node,
+                          config: { ...node.config, path: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                  {typeof node.config.value === "boolean" && (
+                    <label>
+                      Равно
+                      <select
+                        value={String(node.config.value)}
+                        onChange={(e) =>
+                          update({
+                            ...node,
+                            config: {
+                              ...node.config,
+                              value: e.target.value === "true",
+                            },
+                          })
+                        }
+                      >
+                        <option value="true">Да</option>
+                        <option value="false">Нет</option>
+                      </select>
+                    </label>
+                  )}
+                </>
+              ))}
+            {g.nodes.some((n) => n.type === "branch") && (
+              <label>
+                Ветка условия
+                <select
+                  value={String(branch)}
+                  onChange={(e) => chooseBranch(e.target.value === "true")}
+                >
+                  <option value="true">Да</option>
+                  <option value="false">Нет</option>
+                </select>
+              </label>
+            )}
             {node.type !== "input" && (
               <>
                 <label>
@@ -568,7 +737,14 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
                         ...g,
                         edges: [
                           ...g.edges,
-                          { from: e.target.value, to: selected },
+                          {
+                            from: e.target.value,
+                            to: selected,
+                            ...(g.nodes.find((n) => n.id === e.target.value)
+                              ?.type === "branch"
+                              ? { when: branch }
+                              : {}),
+                          },
                         ],
                       };
                       const problem = validate(next);
@@ -582,7 +758,14 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
                     {g.nodes
                       .filter(
                         (n) =>
-                          n !== node && !incoming.some((e) => e.from === n.id),
+                          n !== node &&
+                          !(
+                            n.type === "branch" &&
+                            g.edges.some(
+                              (e) => e.from === n.id && e.when === branch,
+                            )
+                          ) &&
+                          !incoming.some((e) => e.from === n.id),
                       )
                       .map((n) => (
                         <option key={n.id}>{n.id}</option>
@@ -596,7 +779,8 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
                       graph({ ...g, edges: g.edges.filter((e) => e !== edge) })
                     }
                   >
-                    × Убрать связь с {edge.from}
+                    × Убрать связь с {edge.from}{" "}
+                    {edge.when === undefined ? "" : edge.when ? "Да" : "Нет"}
                   </button>
                 ))}
               </>
@@ -604,16 +788,28 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
             <p id="error" role="alert">
               {error}
             </p>
-            {node.type !== "report" && (
-              <button
-                className="primary"
-                onClick={() =>
-                  add(node.type === "input" ? "note" : "report", selected)
-                }
-              >
-                ＋ Следующий шаг · {node.type === "input" ? "Текст" : "Отчёт"}
-              </button>
-            )}
+            {node.type !== "report" &&
+              !(
+                node.type === "branch" &&
+                g.edges.some((e) => e.from === node.id && e.when === branch)
+              ) && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    add(
+                      node.type === "input" || node.type === "branch"
+                        ? "note"
+                        : "report",
+                      selected,
+                    )
+                  }
+                >
+                  ＋ Следующий шаг ·{" "}
+                  {node.type === "input" || node.type === "branch"
+                    ? "Текст"
+                    : "Отчёт"}
+                </button>
+              )}
             {(["timeoutSec", "maxAttempts", "baseSec"] as const).map((k, i) => (
               <label key={k}>
                 {["Таймаут, с", "Попытки", "Пауза, с"][i]}
@@ -673,7 +869,12 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
             </button>
           </div>
         )}
-        {panel === "run" && <Launch publish={publish} />}
+        {panel === "run" && (
+          <Launch
+            publish={publish}
+            pr={g.nodes.some((n) => n.type === "review")}
+          />
+        )}
       </dialog>
     </>
   );
