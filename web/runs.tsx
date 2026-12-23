@@ -1,13 +1,13 @@
-// shortcut: до добавления SPA-маршрутов истории в FastAPI сохраняем путь после #.
-export const routePath =
-  import.meta.env.PROD && location.hash.startsWith("#/app/")
-    ? location.hash.slice(1)
-    : location.pathname;
-export const link = (path: string) =>
-  import.meta.env.PROD ? "/app#" + path : path;
-export const runQuery = new URLSearchParams(
-  location.search || routePath.split("?")[1],
-);
+import { Shell, link, runQuery } from "./navigation";
+import {
+  Costs,
+  Result,
+  FileButton,
+  safeJSON,
+  type Artifact,
+  type Usage,
+  type Output,
+} from "./results";
 import { useEffect, useRef, useState } from "react";
 import { api, message, HttpError } from "./api";
 import prInput from "../contracts/fixtures/demo-pr/input.json";
@@ -18,17 +18,19 @@ type Snapshot = {
   versionId: string;
   status: string;
   revision: number;
-  result?: { text?: string };
-  error?: { message: string };
-  usage: unknown[];
+  result?: Output;
+  artifacts?: Artifact[];
+  error?: { message: string; code?: string };
+  usage: Usage[];
   nodes: {
     nodeId: string;
     status: string;
     attempt: number;
     startedAt: string | null;
     finishedAt: string | null;
-    output?: unknown;
-    error?: { message: string };
+    retryAt?: string | null;
+    output?: Output;
+    error?: { message: string; code?: string };
   }[];
 };
 const labels: Record<string, string> = {
@@ -162,7 +164,7 @@ export function Launch({
         }
       }}
     >
-      <h1>Запуск · Демо M0</h1>
+      <h1>Запуск</h1>
       <p>
         Локальная платформа · доступность шагов проверит сервер. Вход
         сохраняется в истории.
@@ -191,6 +193,21 @@ export function Launch({
 
 function Report({ id }: { id: string }) {
   const [run, set] = useState<Snapshot>();
+  const [attempts, record] = useState<Snapshot["nodes"]>([]);
+  useEffect(() => {
+    let active = true;
+    if (run)
+      api<{ items: Snapshot["nodes"] }>("/runs/" + id + "/attempts")
+        .then((data) => {
+          if (active) record(data.items);
+        })
+        .catch((e) => {
+          if (active) failed(message(e));
+        });
+    return () => {
+      active = false;
+    };
+  }, [run?.revision, id]);
   const [error, warn] = useState("");
   const [version, show] = useState<{
     number: number;
@@ -237,34 +254,79 @@ function Report({ id }: { id: string }) {
   }, [run?.versionId]);
   return (
     <>
-      <h1>Отчёт · Демо M0</h1>
+      <h1>Отчёт</h1>
       {error && <p role="alert">{error}</p>}
       {run ? (
         <>
           <div aria-live="polite">
             <strong>{label(run.status)}</strong>
             {run.result?.text && <h2>{run.result.text}</h2>}
+            {run.result && <Result data={run.result} />}
+            {run.error?.code &&
+              ["RUNNER_DENIED", "SANDBOX_UNAVAILABLE"].includes(
+                run.error.code,
+              ) && (
+                <a href={link("/app/connections")}>
+                  Проверка недоступна · Настройки среды
+                </a>
+              )}
             {run.error && <p role="alert">{run.error.message}</p>}
           </div>
+          {version?.definition.nodes.some(
+            (n) => n.config.profile === "demo" || n.config.provider === "demo",
+          ) && <strong>Демо</strong>}
           <small>Запуск {id}</small>
           <details>
             <summary>
               Версия {version?.number} · {run.versionId}
             </summary>
-            <pre>{JSON.stringify(version?.definition, null, 2)}</pre>
+            <pre>{safeJSON(version?.definition)}</pre>
           </details>
-          <p>
-            Расход токенов ·{" "}
-            {run.usage.length ? JSON.stringify(run.usage) : "нет записей"}
-          </p>
+          <Costs usage={run.usage} />
+          {run.artifacts?.map((a) => (
+            <FileButton
+              key={a.id}
+              id={a.id}
+              title={`Скачать · ${a.kind} · ${a.sizeBytes} байт`}
+            />
+          ))}
+          <h3>Ход выполнения</h3>
           {run.nodes.map((n) => (
-            <details key={n.nodeId}>
+            <details className={"step " + n.status} key={n.nodeId}>
               <summary>
-                {n.nodeId} · {label(n.status)} · попытка {n.attempt}
+                {n.nodeId} · {label(n.status)}{" "}
+                {n.attempt > 0 && "· попытка " + n.attempt}
+                <small>
+                  {version?.definition.edges
+                    .filter((e) => e.to === n.nodeId)
+                    .map(
+                      (e) =>
+                        e.from +
+                        (e.when === undefined
+                          ? ""
+                          : e.when
+                            ? " · Да"
+                            : " · Нет"),
+                    )
+                    .join(", ")}
+                </small>
               </summary>
               {time(n.startedAt)} → {time(n.finishedAt)}
+              {n.retryAt && <p>Повтор · {time(n.retryAt)}</p>}
+              {attempts
+                .filter((a) => a.nodeId === n.nodeId)
+                .map((a) => (
+                  <details key={a.attempt}>
+                    <summary>
+                      Попытка {a.attempt} · {label(a.status)}
+                    </summary>
+                    {time(a.startedAt)} → {time(a.finishedAt)}{" "}
+                    {a.error?.message}
+                  </details>
+                ))}
+              {n.output && <Result data={n.output} />}
               {n.error && <p role="alert">{n.error.message}</p>}
-              <pre>{JSON.stringify(n.output, null, 2)}</pre>
+              <pre>{safeJSON(n.output)}</pre>
             </details>
           ))}
           {!terminal(run.status) ? (
@@ -350,14 +412,5 @@ function History() {
   );
 }
 export function Runs({ id }: { id?: string }) {
-  return (
-    <div className="runs">
-      <nav>
-        <a href="/">Новый процесс</a>
-        <a href={link("/app/workflows")}>Процессы</a>
-        <a href={link("/app/runs")}>Запуски</a>
-      </nav>
-      {id ? <Report id={id} /> : <History />}
-    </div>
-  );
+  return <Shell>{id ? <Report id={id} /> : <History />}</Shell>;
 }

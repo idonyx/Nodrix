@@ -345,3 +345,112 @@ footer a {
   background: var(--bg);
   padding: 12px;
 }
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.desktop {
+  display: none;
+}
+.shell nav,
+dialog nav {
+  display: grid;
+  padding: 12px;
+  gap: 4px;
+}
+.shell nav a,
+dialog nav a {
+  text-decoration: none;
+  display: block;
+  padding: 12px;
+}
+.brand {
+  font-size: 22px;
+  color: var(--blue);
+}
+.mobile {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.mobile summary {
+  font-weight: 600;
+}
+[aria-current="page"] {
+  background: #e5edff;
+  color: var(--blue);
+}
+.step {
+  border-left: 3px solid var(--blue);
+  padding-left: 12px;
+}
+.step.skipped {
+  border-left-style: dashed;
+  color: #52637b;
+}
+.step.failed,
+.minus {
+  color: #a42923;
+  background: #fff2ef;
+}
+.plus {
+  color: #116447;
+  background: #e4faee;
+}
+.hunk {
+  color: var(--blue);
+}
+.diff span {
+  display: block;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  max-width: 440px;
+  gap: 2px;
+  background: #dce5ef;
+  padding: 4px;
+  border-radius: 10px;
+}
+.board span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: white;
+  color: #43556b;
+}
+.board .agent {
+  background: var(--blue);
+  color: white;
+  border-radius: 50%;
+}
+.board .resource {
+  color: #116447;
+  background: #e4faee;
+}
+.runs {
+  min-width: 0;
+}
+.runs blockquote {
+  margin: 12px 0;
+  padding: 16px;
+  border-left: 3px solid var(--blue);
+  background: var(--bg);
+}
+@media (min-width: 760px) {
+  .shell {
+    flex-direction: row;
+  }
+  .desktop {
+    display: block;
+    width: 220px;
+    border-right: 1px solid var(--line);
+  }
+  .mobile {
+    display: none;
+  }
+  .runs {
+    flex: 1;
+    padding: 32px;
+  }
+}

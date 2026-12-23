@@ -45,7 +45,7 @@ for (const width of [360, 1440])
     await enter("Строка 3");
     await expect(source).toBeFocused();
     await expect(button("Запустить")).toBeDisabled();
-    await source.fill(good.replace("Проверка", "Привет, мир!"));
+    await source.fill(good.replace("Проверка", "Готово из DSL!"));
     await enter("Применить");
     await shot("dsl");
     await press("Control+s");
@@ -57,13 +57,16 @@ for (const width of [360, 1440])
     await enter("Запустить");
     await enter("Начать");
     await expect(
-      page.getByRole("heading", { name: "Привет, мир!" }),
+      page.getByRole("heading", { name: "Готово из DSL!" }),
     ).toBeVisible();
-    await expect(page.locator("summary").first()).toContainText("Версия 1");
+    await expect(page.locator(".runs summary").first()).toContainText(
+      "Версия 1",
+    );
     await shot("report");
     await page.reload();
     await expect(page.getByText("Выполнено", { exact: true })).toBeVisible();
-    await page.getByText("Запуски", { exact: true }).click();
+    if (width === 360) await page.locator(".mobile summary").click();
+    await page.getByRole("link", { name: "Запуски", exact: true }).click();
     await page.getByLabel("Статус").selectOption("succeeded");
     await expect(
       page.getByRole("link", { name: /Выполнено/ }).first(),
@@ -92,7 +95,7 @@ test("ошибочный текст сохраняется отдельно от
   const source = page.getByLabel("Исходник DSL");
   const good = await source.inputValue();
   await source.fill(good + "result -> message");
-  await expect(page.getByText(/Цикл в связях/)).toBeVisible();
+  await expect(page.getByText(/Цикл/i)).toBeVisible();
   await expect(page.getByText("Сохранено")).toBeVisible();
   await page.reload();
   await expect(source).toHaveValue(good + "result -> message");
@@ -133,7 +136,7 @@ test("потерянный ответ, перезагрузка в процес�
     timeout: 8000,
   });
   expect(page.url()).toBe(url);
-  const summary = page.locator("summary").first();
+  const summary = page.locator(".runs summary").first();
   await expect(summary).toContainText("Версия 1");
   const version = await summary.textContent();
   await page.getByText("Запустить снова по этой версии").click();

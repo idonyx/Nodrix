@@ -1,3 +1,4 @@
+import { Section } from "./sections";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MarkerType, ReactFlow, Controls, Background } from "@xyflow/react";
@@ -9,7 +10,6 @@ import {
   demoPR,
   chain,
   format,
-  parse,
   types,
   validate,
   type Draft,
@@ -18,7 +18,8 @@ import {
   type Step,
 } from "./demo";
 import { api, HttpError, message } from "./api";
-import { Launch, Runs, Workflows, routePath, link } from "./runs";
+import { Launch, Runs, Workflows } from "./runs";
+import { Shell, Navigation, routePath, link } from "./navigation";
 type RecordDraft = Draft & {
   id: string;
   revision: number;
@@ -96,7 +97,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
   const [dslNotice, notice] = useState("");
   const [parsed, received] = useState<{
     source: string;
-    result: ReturnType<typeof parse>;
+    result: Graph | { line: number; column: number; message: string };
   }>();
   const issue =
     d.sourceDirty && parsed?.source === d.source ? parsed.result : null;
@@ -128,7 +129,12 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
             data.definition &&
             data.definition.nodes.every((n) => Object.hasOwn(types, n.type))
           )
-            received({ source: d.source, result: data.definition });
+            received({
+              source: d.source,
+              result: validate(data.definition)
+                ? { line: 1, column: 1, message: validate(data.definition)! }
+                : data.definition,
+            });
           else notice("Сервер вернул неподдерживаемый граф");
         } else {
           const data = await api<{ source: string }>("/dsl/format", {
@@ -145,11 +151,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
         }
       } catch (e) {
         if (!current) return;
-        if (e instanceof HttpError && e.status === 503) {
-          notice("Демо · локальная проверка hello. " + e.message);
-          if (d.sourceDirty)
-            received({ source: d.source, result: parse(d.source) });
-        } else notice(message(e));
+        notice(message(e));
       }
     }, 200);
     return () => {
@@ -640,6 +642,7 @@ function App({ loaded, legacy }: { loaded?: Saved; legacy?: Draft }) {
         {panel === "list" && (
           <>
             <h1>Процессы</h1>
+            <Navigation />
             <a href="/">＋ Новый процесс</a>
             <Workflows />{" "}
             {Object.keys(localStorage)
@@ -887,12 +890,16 @@ createRoot(document.getElementById("root")!).render(
   route ? (
     <Runs id={route[1]} />
   ) : routePath === "/app/workflows" ? (
-    <div className="runs">
-      <a href="/">Новый процесс</a>
-      <a href={link("/app/runs")}>Запуски</a>
+    <Shell>
       <h1>Процессы</h1>
+      <a href="/">＋ Новый процесс</a>
       <Workflows />
-    </div>
+    </Shell>
+  ) : routePath.startsWith("/app/") &&
+    !initial &&
+    routePath !== "/app/new" &&
+    routePath !== "/app/" ? (
+    <Section />
   ) : (
     <Editor />
   ),
