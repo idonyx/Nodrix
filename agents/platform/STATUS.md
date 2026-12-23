@@ -1,3 +1,9 @@
+### Возобновление · 2026-12-23 17:14 · main · b660cd0
+Edge 13/13, включая серверный мир. Патч 1/1 на подменённой модели, скачивание после отказа VM. Далее тесты прав и резервного копирования через .venv/Scripts/python -m unittest discover -s tests/e2e. Внешнего стенда нет. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M src/platform_app/ports.py,  M tests/e2e/test_integration.py].
+
+### Возобновление · 2026-12-23 17:13 · main · b660cd0
+Принята web fe7358d, до слияния Edge 12/12 и Python 85/85. Далее повтор сборки и node web/node_modules/@playwright/test/cli.js test -c playwright.local.mjs. VM и сервер PostgreSQL не найдены. Рабочие изменения перед записью [].
+
 ### Возобновление · 2026-12-23 17:12 · main · 60aa677
 Сборка Edge 12/12 с fbef790. Внесены тесты бюджета, доставки и мира. Далее .venv/Scripts/python -m unittest discover -s tests/e2e. Модели подменены, VM и SaaS отсутствуют. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M playwright.local.mjs,  M src/platform_app/api.py,  M src/platform_app/ports.py,  M tests/e2e/test_integration.py, ?? migrations/versions/003_bindings.py].
 

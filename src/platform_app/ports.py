@@ -11,7 +11,7 @@ from .db import save_run, uid, write
 class Ports:
     def __init__(self, engine, workspace, models, github=None, snapshots=None):
         self.github = github
-        self.snapshots = snapshots or {}
+        self.snapshots = {} if snapshots is None else snapshots
         self.engine = engine
         self.workspace_id = self.workspace = workspace
         self.models = models

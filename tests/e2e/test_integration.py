@@ -112,3 +112,33 @@ class Integration(unittest.TestCase):
         self.assertEqual(run["result"]["sources"][0]["documentId"],doc["id"])
         self.assertEqual(len(run["usage"]),1)
         self.assertEqual(run["usage"][0]["outputTokens"],2)
+
+    def test_patch_without_vm(self):
+        import json
+        from intelligence import Model
+        from runner.controller import Scope, Snapshot
+        from unittest.mock import patch
+        from uuid import uuid4
+
+        sources = {}
+        self.open(models={"local": Model("http://127.0.0.1/chat", "test", 10, lambda _: 20)},
+                  snapshots=sources)
+        graph = examples.fixture("hello/definition")
+        graph["nodes"][1].update(type="propose_patch",config=dict(
+            provider="local",baseSha="a"*40, task="change", files=["file.py"]))
+        graph["nodes"][2].update(type="apply_patch_test",config=dict(profile="vm"))
+        draft = self.c.post(self.base+"/workflows",json=dict(name="patch",definition=graph)).json()
+        v = self.c.post(self.base+"/workflows/"+draft["id"]+"/versions",json={"revision":1}).json()
+        version = v["versionId"]
+        scope = Scope(self.base.split("/")[-1],draft["id"],str(uuid4()),str(uuid4()))
+        files = {"file.py":b"return 1\n","check":b"constant"}
+        sources[version] = Snapshot(scope,str(uuid4()),"a"*40,files,frozenset(["check"]))
+        payload = json.dumps({"files":{"file.py":"return 2\n"}})
+        with patch("intelligence.post",return_value=(200,{"choices":[{"message":{"content":payload}}]})):
+            run = self.c.post(self.base+"/runs",json=dict(versionId=version,input={},tokenLimit=100),
+                              headers={"Idempotency-Key":"patch"}).json()
+            saved = self.wait(self.base+"/runs/"+run["runId"],"failed")
+        self.assertEqual(saved["error"]["code"], "RUNNER_DENIED", saved)
+        artifact = self.c.get(self.base+"/artifacts/"+saved["artifacts"][0]["id"])
+        self.assertIn(b"+return 2",artifact.content)
+        self.assertEqual(files["file.py"],b"return 1\n")
