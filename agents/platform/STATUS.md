@@ -43,3 +43,21 @@ $env:PYTHONPATH="src"
 5/5. В test_local_restart.py отдельный процесс завершён кодом 17 после фиксации running. После открытия той же SQLite и повтора POST один runId, input attempt=2, результат «Привет, мир!». Только чистые узлы hello. Uvicorn на временном порту 127.0.0.1 дал 200 для session и списка, 401 для чужого Origin. Сервер проверки остановлен. TestClient предупреждает о будущем отказе от httpx.
 
 Проверка 04 bfb2b52 в D:\AI-worktrees\ai через python -m unittest discover -s tests/intelligence прошла 6/6. База 0517d13, пути в зоне 04. Слияние после 02 по Roadmap. Реальные модели не проверялись.
+
+### 2026-12-23 · 01 · первый пакет main
+
+Контракт и 23 примера остаются на 0517d13f5b539caf29be6f7819ac39c036ed9f70. Реализация 77fef4e, проверки 61f5a5b и b0c8a05. Windows, Python 3.14.11, из корня:
+
+~~~powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.lock
+.venv\Scripts\python -m pip check
+$env:PYTHONPATH='src'
+.venv\Scripts\python -m unittest discover -s tests/e2e -v
+.venv\Scripts\python -m uvicorn platform_app.api:create_app --factory --app-dir src --host 127.0.0.1 --port 8000
+~~~
+
+Один процесс. БД %LOCALAPPDATA%\AIWorkflow\local.sqlite3, миграция 001 при старте. GET http://127.0.0.1:8000/api/v1/session проверен через Invoke-RestMethod. Web сохраняет HttpOnly cookie и использует workspaceId в префиксе V1. PUT передаёт revision, name, layout, definition, source, sourceDirty. digest версии — SHA-256 компактного json.dumps({definition,layout}, sort_keys=True, ensure_ascii=True) в UTF-8.
+
+
+Пока один поток и снимки узлов в runs. create_app принимает planner и executor. Повтор безопасен только для чистых узлов hello. DSL распознаёт точные примеры M0, форматирует hello. Остальные графы вне примеров и запуск demo-pr возвращают 503. В M1a нужны 02 и 03, в M1b — outbox, lease, пул, retry и отмена. Ветка 04 bfb2b52 проверена в D:\AI-worktrees\ai командой python -m unittest discover -s tests/intelligence (6/6). Слияние после 02, реальные модели не подключены.
