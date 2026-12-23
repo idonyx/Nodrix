@@ -2,6 +2,9 @@
 
 [![CI](https://github.com/idonyx/Nodrix/actions/workflows/ci.yml/badge.svg)](https://github.com/idonyx/Nodrix/actions/workflows/ci.yml)
 
+**Публичная витрина проекта:** <https://idonyx.github.io/Nodrix/> ·
+**исходники:** <https://github.com/idonyx/Nodrix>
+
 **Публичная русскоязычная платформа для визуальной сборки и исполнения
 AI-процессов.** Пользователь собирает DAG на холсте или в DSL, запускает
 неизменяемую версию и разбирает результат по ветвям, попыткам и расходам

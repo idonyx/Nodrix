@@ -1,3 +1,6 @@
+### Возобновление · 2026-12-23 19:33 · main · 0efe692 (origin/main)
+GitHub repo получил описание/темы/homepage; **GitHub Pages** опубликован из `/docs` → <https://idonyx.github.io/Nodrix/> (проверены index, CSS, favicon, media, privacy; мобильная ширина 360 без overflow). Добавлены `/privacy`, favicon, manifest и SEO-hook в приложение. Коммиты 7affae3, 8be7ab9, 0efe692 запушены. CI для 7affae3 success, для 0efe692 выполняется. Рабочие изменения кода отсутствуют; далее только фиксация документации и отслеживание CI.
+
 ### Возобновление · 2026-12-23 19:30 · main · 7affae3 (origin/main)
 Портативный MinGit 2.56.1 в `data/tools/git`; ветка main запушена в `https://github.com/idonyx/Nodrix.git` (7affae3). GitHub Actions CI на windows-latest **success**: run 51381104130, Python suites и Playwright local/public на чистом раннере. Рабочих изменений кода нет; обновление документации о Git/CI — следующий коммит. Внешние блокеры прежние (LLM, VM, webhook/TLS-стенд, домен/хостинг).
 
