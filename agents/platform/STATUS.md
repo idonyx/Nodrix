@@ -72,3 +72,17 @@ $env:PYTHONPATH='src'
 ~~~
 
 8/8. Проверены прямой вход, защита API, повторное открытие SQLite с неприменённым текстом, сохранение layout и предыдущего графа, отказ версии 422. Блокер 02 — feature/engine на 0517d13, нет реализации parse, format и validate для изменённого hello. После 02 принять 03 и проверить обе правки через API. Текущий UI 03 использует localStorage. M1b не начинался.
+
+### 2026-12-23 · передача M1a · main
+
+03 получает уточнение contracts/V1.md в 006b5ca51ed7b237366dbb42cfda058b7fd23804. Поля POST и PUT, cookie и координаты layout соответствуют существующему API. JSON Schema и БД без изменений. В 3a6ec74 параллельно добавлена раздача web/dist.
+
+~~~powershell
+$env:PYTHONPATH='src'
+.venv\Scripts\python -m unittest discover -s tests/e2e -v -p 'test_*http.py'
+.venv\Scripts\python -m unittest discover -s tests/e2e -v -p test_editor.py
+~~~
+
+2/2 и 2/2. Круг hello, диагностика duplicate/reference и цикл проверены на фикстурах. После открытия SQLite сохранились неприменённый DSL, граф и координаты. Отдельно TestClient с web_dist из D:/AI-worktrees/web/web/dist отдал HTML прямой ссылки hello и оба ресурса JS/CSS с 200. Браузерную интеграцию не проверяли.
+
+Блокер 02 — feature/engine на 0517d13. В hello/source.json заменить «Привет, мир!» на «Привет, Марк!» и отправить объект в POST /dsl/parse с сессией в текущем пространстве. Получено 503. Требуются parse, format и validate из 02. Затем подключить 03 (caa906c пока использует localStorage), проверить сохранение и повторное открытие после правок в DSL и на холсте. M1a открыт, перехода к M1b нет.
