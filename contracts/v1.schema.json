@@ -112,7 +112,9 @@
       "properties": {
         "provider": {
           "enum": [
-            "demo"
+            "demo",
+            "local",
+            "openai"
           ]
         }
       },
@@ -218,14 +220,18 @@
                   "note",
                   "review",
                   "test",
-                  "branch"
+                  "branch",
+                  "llm",
+                  "retrieve",
+                  "tool"
                 ]
               },
               "config": {},
               "timeoutSec": {
                 "type": "integer",
                 "minimum": 1,
-                "default": 60
+                "default": 60,
+                "maximum": 86400
               },
               "retry": {
                 "type": "object",
@@ -233,7 +239,8 @@
                   "maxAttempts": {
                     "type": "integer",
                     "minimum": 1,
-                    "default": 1
+                    "default": 1,
+                    "maximum": 3
                   },
                   "baseSec": {
                     "type": "integer",
@@ -309,6 +316,36 @@
                   },
                   "config": {
                     "$ref": "#/$defs/branchConfig"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "llm"
+                  },
+                  "config": {
+                    "$ref": "#/$defs/llmConfig"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "retrieve"
+                  },
+                  "config": {
+                    "$ref": "#/$defs/retrieveConfig"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "tool"
+                  },
+                  "config": {
+                    "$ref": "#/$defs/toolConfig"
                   }
                 }
               }
@@ -794,6 +831,101 @@
     },
     "input": {
       "type": "object"
+    },
+    "llmConfig": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "enum": [
+            "local",
+            "openai"
+          ]
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "tools": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "search_knowledge",
+              "read_diff"
+            ]
+          }
+        }
+      },
+      "required": [
+        "provider",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "retrieveConfig": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "toolConfig": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "const": "search_knowledge"
+            },
+            "arguments": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "query"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "name",
+            "arguments"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "const": "read_diff"
+            },
+            "arguments": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "name",
+            "arguments"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   },
   "$ref": "#/$defs/definition"

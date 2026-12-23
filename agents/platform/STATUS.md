@@ -1,3 +1,17 @@
+### Возобновление · 2026-12-23 17:08 · main · 4071729
+Сборка прошла, Edge 5/6 ожидает старый текст цикла. Добавлены тесты параллельности, отмены и позднего ответа. Далее .venv/Scripts/python -m unittest discover -s tests/e2e. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py,  M src/platform_app/ports.py, ?? tests/e2e/test_integration.py].
+
+### Возобновление · 2026-12-23 17:06 · main · 4071729
+DSL и Ports 10/10 e2e до подключения planner. Присоединены c79015e, 884ce89, 6a2f759. Реестр и ветвление требуют проверки. Далее .venv/Scripts/python -m unittest discover -s tests/e2e и Edge. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py,  M src/platform_app/ports.py].
+
+### Возобновление · 2026-12-23 17:06 · main · 4313a73
+Ports привязан к workspace, DSL подключён. До адаптации 10/10. Ждёт интеграции planner c79015e, далее .venv/Scripts/python -m unittest discover -s tests/e2e. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M contracts/v1.schema.json,  M src/platform_app/api.py,  M src/platform_app/examples.py,  M src/platform_app/ports.py].
+
+### Возобновление · 2026-12-23 · main · 4313a73
+
+Слиты 02 3985399, 04 49ec819, 05 6b033fe, 06 7c22a4e, 03 c62cc60. Миграция 002, очередь, отмена и документы в main. До второй волны слияний tests/e2e 10/10. После неё изменился Knowledge(workspace_id), запуск до адаптации заблокирован. Следом подключить engine.parse/format/validate и исправить Ports, затем ='src;.' и .venv/Scripts/python -m unittest discover -s tests/e2e. Для сборки web запускать node node_modules/vite/bin/vite.js build из web из-за & в пути.
+Незакоммиченные пути перед обновлением статуса — нет. При возврате выполните git status -sb и git diff.
+
 # 01 · Платформа и сборка
 
 M0 · main. Базовая ревизия — корневой коммит (git rev-list --max-parents=0 HEAD). Ветки и папки перечислены в Prompts.md. Реестр типов и владельцев — contracts/V1.md, индекс примеров — contracts/fixtures/index.json.

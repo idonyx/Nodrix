@@ -10,15 +10,22 @@ from .db import save_run, uid, write
 class Ports:
     def __init__(self, engine, workspace, models):
         self.engine = engine
-        self.workspace = workspace
+        self.workspace_id = self.workspace = workspace
         self.models = models
-        self.knowledge = Knowledge()
+        self.knowledge = Knowledge(workspace)
         with engine.connect() as db:
             for row in db.exec_driver_sql("SELECT * FROM documents WHERE workspace=?", (workspace,)):
                 self.knowledge.index(row.id, row.name, row.content)
 
+    def authorize(self, run, execution):
+        with self.engine.connect() as db:
+            return bool(db.exec_driver_sql(
+                """SELECT 1 FROM runs r JOIN attempts a ON a.run=r.id
+                   WHERE r.id=? AND a.id=? AND a.state='running' AND r.workspace=?""",
+                (run, execution, self.workspace)).scalar())
+
     def reserve(self, execution, index, limit):
-        if type(limit) is not int or limit <= 0 or index not in range(5):
+        if type(limit) is not int or limit <= 0 or index not in range(6):
             return None
         with write(self.engine) as sql:
             row = sql("""SELECT r.id,r.body FROM runs r JOIN attempts a ON a.run=r.id

@@ -1,3 +1,6 @@
+import engine
+import intelligence
+import runner
 import json
 
 from jsonschema import Draft202012Validator
@@ -15,43 +18,31 @@ def fixture(name):
 
 schema = Draft202012Validator(read("v1.schema.json"))
 hello = fixture("hello/definition")
-sources = {fixture(req)["source"]: fixture(res) for req, res in [
-    ("hello/source", "hello/parsed"),
-    ("dsl/duplicate-request", "dsl/duplicate-response"),
-    ("dsl/reference-request", "dsl/reference-response"),
-]}
 
 
-# shortcut: replace this fixture adapter with engine at M1a integration.
-def validate(definition):
-    if definition == hello or definition == fixture("demo-pr/definition"):
-        return dict(order=[node["id"] for node in definition["nodes"]], issues=[])
-    if definition == fixture("invalid-cycle"):
-        code, message = "CYCLE", "Цикл в графе"
-    elif not definition["nodes"]:
-        code, message = "EMPTY", "Пустой граф"
-    else:
-        raise NotImplementedError
-    return dict(order=[], issues=[dict(code=code, path="definition", message=message)])
-
-
-def plan(snapshot, now):
-    if snapshot["definition"] != hello:
-        return None
-    for node in snapshot["nodes"]:
-        if node["status"] != "succeeded":
-            return dict(ready=[node["nodeId"]], skipped=[], retryAt=None)
-    return dict(ready=[], skipped=[], retryAt=None, terminal="succeeded")
+plan = engine.plan
 
 
 def execute(request, ports):
+    inputs = request["inputs"]
     match request["type"]:
         case "input":
-            output = request["inputs"]
+            output = inputs
         case "note":
             output = request["config"]
         case "report":
-            output = next(iter(request["inputs"].values()))
+            output = {}
+            for name, value in inputs.items():
+                if output.keys() & value.keys():
+                    output = inputs
+                    break
+                output.update(value)
+            if set(output) == {"summary", "sources", "text"} and not output["sources"]:
+                del output["sources"]
+        case "branch":
+            return engine.execute(request, ports)
+        case "test":
+            return runner.execute(request, ports)
         case _:
-            raise NotImplementedError
+            return intelligence.execute(request, ports)
     return dict(output=output, artifacts=[])

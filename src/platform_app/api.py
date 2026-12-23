@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as HTTPError
 
+import engine as dag
 from . import examples
 from .db import ROOT, digest, initialize, save_run, uid, write
 from .dispatcher import ACTIVE, loop, terminate
@@ -141,16 +142,15 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
 
     @api.post("/dsl/parse")
     def parse(body: Source):
-        if body.source not in examples.sources:
-            raise NotImplementedError
-        return examples.sources[body.source]
+        return dag.parse(body.source)
 
     @api.post("/dsl/format")
     def format_dsl(body: Graph):
         check(body.definition)
-        if body.definition != examples.hello:
-            raise NotImplementedError
-        return examples.fixture("hello/source")
+        try:
+            return dag.format(body.definition)
+        except (KeyError, StopIteration, TypeError):
+            raise HTTPException(422, "Проверьте условные связи")
 
     @api.post("/workflows", status_code=201)
     def create(body: Draft):
@@ -179,7 +179,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
     def validate(key: str, body: Graph):
         workflow(key)
         check(body.definition)
-        return examples.validate(body.definition)
+        return dag.validate(body.definition)
 
     @api.post("/workflows/{key}/versions", status_code=201)
     def publish(key: str, body: Publish):
@@ -191,7 +191,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
                 raise HTTPException(422, "Примените изменения DSL")
             graph = draft["definition"]
             check(graph)
-            issues = examples.validate(graph)["issues"]
+            issues = dag.validate(graph)["issues"]
             if issues:
                 return error(422, "Недопустимый граф", issues)
             number = sql("SELECT count(*)+1 FROM versions WHERE workflow=?", (key,)).scalar()
@@ -221,7 +221,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
                 return dict(runId=old.id, status="queued")
             graph = fetch(sql, "versions", body.versionId)["definition"]
             check(graph)
-            if examples.validate(graph)["issues"]:
+            if dag.validate(graph)["issues"]:
                 raise HTTPException(422, "Недопустимый граф")
             nodes = [dict(nodeId=n["id"], status="pending", attempt=0, startedAt=None,
                           finishedAt=None, retryAt=None) for n in graph["nodes"]]
