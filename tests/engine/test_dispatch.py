@@ -3,7 +3,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
 from time import monotonic, sleep
-from unittest.mock import patch
 
 import engine
 
@@ -19,30 +18,21 @@ except ModuleNotFoundError as e:
 class Platform(unittest.TestCase):
     def test_dispatch(self):
         from fastapi.testclient import TestClient
+        from platform_app.examples import execute as demo
         from platform_app.examples import fixture
 
         barrier = Barrier(2, timeout=3)
 
-        def execute(request, ports):
-            kind = request["type"]
-            if kind == "branch":
-                return engine.execute(request, ports)
-            if kind in ("review", "test"):
-                barrier.wait()
-            inputs = request["inputs"]
-            if kind == "input":
-                out = inputs
-            elif kind == "review":
-                out = {"summary": "demo"}
-            elif kind == "test":
-                out = inputs["diff"]
-            elif kind == "note":
-                out = request["config"]
-            else:
-                out = inputs
-            return dict(output=out, artifacts=[])
+        reports = []
 
-        with TemporaryDirectory() as folder, patch("platform_app.ports.Knowledge"):
+        def execute(request, ports):
+            if request["type"] in ("review", "test"):
+                barrier.wait()
+            if request["type"] == "report":
+                reports.append(set(request["inputs"]))
+            return demo(request, ports)
+
+        with TemporaryDirectory() as folder:
             app = create_app(
                 Path(folder) / "engine.sqlite", planner=engine.plan, executor=execute
             )
@@ -52,6 +42,12 @@ class Platform(unittest.TestCase):
                     + client.get("/api/v1/session").json()["workspaceId"]
                 )
                 d = fixture("demo-pr/definition")
+                source = client.post(
+                    api + "/dsl/format", json=dict(definition=d)
+                ).json()
+                self.assertEqual(
+                    client.post(api + "/dsl/parse", json=source).json()["definition"], d
+                )
                 draft = client.post(
                     api + "/workflows",
                     json=dict(name="demo", definition=d, **engine.format(d)),
@@ -65,7 +61,9 @@ class Platform(unittest.TestCase):
                         api + "/runs",
                         json=dict(
                             versionId=version["versionId"],
-                            input=dict(passed=selected),
+                            input=fixture(
+                                "demo-pr/input-true" if selected else "demo-pr/input"
+                            ),
                             tokenLimit=0,
                         ),
                         headers={"Idempotency-Key": str(selected)},
@@ -83,5 +81,5 @@ class Platform(unittest.TestCase):
                     report = next(n for n in saved["nodes"] if n["nodeId"] == "report")
                     self.assertEqual(report["attempt"], 1)
                     self.assertEqual(
-                        set(report["output"]), {"review", "ok" if selected else "fix"}
+                        reports.pop(), {"review", "ok" if selected else "fix"}
                     )
