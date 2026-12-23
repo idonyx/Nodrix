@@ -1,3 +1,15 @@
+### Возобновление · 2026-12-23 17:18 · main · 217d16d
+Сборка 10358a6 прошла Edge 15/15 и перезапуск Uvicorn на 5199 с сохранением результата. Python 89/89 до изменения DELETE. Далее .venv/Scripts/python -m unittest discover -s tests/e2e, обновить Roadmap и запуск. Блокеры реальные модели, VM, серверная среда. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M playwright.local.mjs,  M src/platform_app/api.py,  M tests/e2e/test_integration.py, ?? tests/e2e/browser_server.py].
+
+### Возобновление · 2026-12-23 17:17 · main · 217d16d
+DELETE исправлен. Повторный запуск на старой тестовой базе запросил подтверждение замены документа. Сделана изоляция тестовых БД. Далее node web/node_modules/@playwright/test/cli.js test -c playwright.local.mjs. Python 89/89. Повторить рестарт без launcher venv. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M playwright.local.mjs,  M src/platform_app/api.py,  M tests/e2e/test_integration.py, ?? tests/e2e/browser_server.py].
+
+### Возобновление · 2026-12-23 17:16 · main · 217d16d
+Python 89/89. Edge 14/15, DELETE без тела был отклонён 411. Исправлен лимит для DELETE. Далее повтор node web/node_modules/@playwright/test/cli.js test -c playwright.local.mjs, итоговый запуск Windows. Общие ветки приняты, внешних подключений нет. Рабочие изменения перед записью [ M agents/platform/STATUS.md,  M src/platform_app/api.py,  M tests/e2e/test_integration.py].
+
+### Возобновление · 2026-12-23 17:15 · main · 217d16d
+Слита 03 10358a6. Изоляция и восстановление 1/1. Тесты ручного PR, устаревшего SHA и retry добавлены. Далее сборка, node web/node_modules/@playwright/test/cli.js test -c playwright.local.mjs, Python по 5 наборам. Нет публичного стенда и VM. Рабочие изменения перед записью [ M tests/e2e/test_integration.py].
+
 ### Возобновление · 2026-12-23 17:15 · main · eb2bf95
 Слита web b68650e. 004, проверки ролей и восстановление SQLite готовы к .venv/Scripts/python -m unittest discover -s tests/e2e. Ранее Edge 13/13, patch 1/1. Публичный SaaS не проверен. Рабочие изменения перед записью [ M src/platform_app/api.py, ?? migrations/versions/004_audit.py, ?? src/platform_app/backup.py, ?? tests/e2e/test_access.py].
 

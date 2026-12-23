@@ -142,3 +142,41 @@ class Integration(unittest.TestCase):
         artifact = self.c.get(self.base+"/artifacts/"+saved["artifacts"][0]["id"])
         self.assertIn(b"+return 2",artifact.content)
         self.assertEqual(files["file.py"],b"return 1\n")
+
+    def test_pinned_pr(self):
+        import json
+        from unittest.mock import patch
+        from connectors.github import GitHub
+        binding = [GitHub(101,202,"example/demo"),"",b"",None]
+        self.open(github=binding)
+        graph = examples.fixture("hello/definition")
+        graph["nodes"][1].update(type="pr_diff",config={})
+        draft = self.c.post(self.base+"/workflows",json=dict(name="PR",definition=graph)).json()
+        binding[3] = self.c.post(self.base+"/workflows/"+draft["id"]+"/versions",
+                                 json={"revision":1}).json()["versionId"]
+        base = dict(sha="a"*40,repo=dict(id=202,full_name="example/demo"))
+        pull = dict(number=7,base=base,head=dict(sha="b"*40))
+        comparison = dict(base_commit=base,files=[dict(filename="main.py",
+                          patch="@@ -1 +1 @@\n-old\n+breakpoint()")])
+        with patch.object(GitHub,"_get",side_effect=[
+                json.dumps(pull),json.dumps(comparison),json.dumps(dict(pull,head=dict(sha="c"*40)))]):
+            run = self.c.post(self.base+"/pulls/7",json={}).json()
+            url = self.base+"/runs/"+run["runId"]
+            self.assertEqual(self.wait(url)["result"]["findings"][0]["file"],"main.py")
+            report = self.c.get(url+"/report").json()
+            self.assertTrue(report["stale"])
+            self.assertEqual(report["headSha"],"b"*40)
+
+    def test_timeout_retry(self):
+        def execute(req, ports):
+            if req["type"]=="input" and req["attempt"]==1:
+                time.sleep(1.3)
+            return examples.execute(req,ports)
+        self.open(execute)
+        graph = examples.fixture("hello/definition")
+        graph["nodes"][0].update(timeoutSec=1,retry=dict(maxAttempts=2,baseSec=0))
+        url = self.start(graph,{})
+        self.assertEqual(self.wait(url)["status"],"succeeded")
+        attempts = self.c.get(url+"/attempts").json()["items"]
+        self.assertEqual(attempts[0]["error"]["code"],"TIMEOUT")
+        self.assertEqual(attempts[1]["attempt"],2)

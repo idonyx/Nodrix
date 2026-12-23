@@ -120,7 +120,7 @@ def create_app(path=None, *, planner=examples.plan, executor=examples.execute, w
         if mutation and role == "viewer":
             return error(403, "Только чтение")
         if mutation:
-            length = request.headers.get("content-length", "")
+            length = request.headers.get("content-length", "0" if request.method == "DELETE" else "")
             if not length.isascii() or not length.isdecimal() or len(length) > 10:
                 return error(411, "Требуется Content-Length")
             if int(length) > 4 * 1024**2:
