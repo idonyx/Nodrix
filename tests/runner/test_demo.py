@@ -1,6 +1,9 @@
 import json
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from importlib.util import find_spec
 from io import BytesIO
+from threading import Barrier
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -34,6 +37,35 @@ class Demo(unittest.TestCase):
         self.assertIn("error", runner.execute(req, {}))
         for config in [{"profile": "vm"}, {"profile": "demo", "command": "ignored"}]:
             self.assertEqual(runner.execute(dict(req, config=config), {}), fixture("runner-denied.json"))
+
+    @unittest.skipUnless(find_spec("intelligence"), "M2 requires src from role 04")
+    def test_parallel_review_and_test(self):
+        import intelligence
+
+        # Both executors must reach input processing before either can finish.
+        barrier = Barrier(2, timeout=5)
+
+        class Inputs(dict):
+            def values(self):
+                barrier.wait()
+                return super().values()
+
+        nodes = fixture("demo-pr/definition.json")["nodes"]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for source, branch in [("input", "fix"), ("input-true", "ok")]:
+                final = fixture(f"demo-pr/succeeded-{branch}.json")
+                expected = {n["nodeId"]: n.get("output") for n in final["nodes"]}
+                parent = fixture(f"demo-pr/{source}.json")
+                pending = {}
+                for kind, handler in [("test", runner.execute), ("review", intelligence.execute)]:
+                    spec = next(n for n in nodes if n["type"] == kind)
+                    req = dict(runId=final["id"], nodeId=spec["id"], attempt=1,
+                               executionId=str(uuid4()), type=kind, config=spec["config"],
+                               inputs=Inputs(diff=parent), deadline="2099-01-01T00:00:00+00:00")
+                    pending[spec["id"]] = pool.submit(handler, req, {})
+                for key, future in pending.items():
+                    self.assertEqual(future.result(), {"output": expected[key], "artifacts": []})
+                self.assertEqual(parent, expected["diff"])
 
     def test_denial(self):
         for changes, code in [({"profile": "vm"}, "SANDBOX_UNAVAILABLE"),
