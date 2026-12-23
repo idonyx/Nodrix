@@ -81,13 +81,13 @@ class GitHub:
             return 422
         return 202 if register(self.installation_id, delivery) else 200
 
-    def _get(self, path, token, media, max_bytes):
+    def _get(self, path, token, media, max_bytes, timeout=15):
         if type(max_bytes) is not int or max_bytes <= 0:
             raise ValueError("Invalid diff limit")
         headers = {"Accept": media, "User-Agent": "Nodrix"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        connection = HTTPSConnection("api.github.com", timeout=15)
+        connection = HTTPSConnection("api.github.com", timeout=timeout)
         try:
             connection.request("GET", f"/repos/{self.full_name}/{path}",
                                headers=headers)
@@ -123,7 +123,7 @@ class GitHub:
     def diff(self, delivery: Snapshot, token: str, *, max_bytes: int) -> str:
         return self._get(self._compare(delivery), token, "application/vnd.github.diff", max_bytes)
 
-    def review(self, snapshot: Snapshot, token: str, *, max_bytes: int = 256 << 10):
+    def review(self, snapshot: Snapshot, token: str, *, max_bytes: int = 256 << 10, timeout=15):
         """Keep whole file patches within the analysis budget."""
         from .review import analyze
 
@@ -131,7 +131,7 @@ class GitHub:
         _positive(max_bytes)
         try:
             comparison = json.loads(self._get(path + "?per_page=1", token,
-                                              "application/vnd.github+json", 16 << 20))
+                                              "application/vnd.github+json", 16 << 20, timeout))
         except OverflowError:
             return analyze(snapshot, [], max_bytes, "response_limit")
         if _sha(comparison["base_commit"]["sha"]) != snapshot["baseSha"]:
